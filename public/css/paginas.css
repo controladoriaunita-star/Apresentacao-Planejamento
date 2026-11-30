@@ -471,16 +471,17 @@ main.conteudo:has(.rodape-fixo) > div:last-child { flex: 1; display: flex; flex-
 .miniaturas button[aria-current='true'] { border-color: var(--color-primary); opacity: 1; }
 .miniaturas img { height: 70px; width: 110px; object-fit: cover; border-radius: 10px; display: block; }
 
-.visor { position: fixed; inset: 0; z-index: 80; background: var(--visor); display: grid; place-items: center; padding: 64px 24px 88px; }
+/* v40.7: visor em coluna — barra do topo, comentário logo abaixo dela (acima da imagem) e a imagem no restante */
+.visor { position: fixed; inset: 0; z-index: 80; background: var(--visor); display: flex; flex-direction: column; gap: 12px; padding: 14px 24px 24px; }
 /* v29: área da imagem ajustada à tela; com zoom a imagem cresce e a área rola (arrastar move) */
-.visor-area { position: absolute; inset: 64px 24px 88px; overflow: hidden; display: grid; place-items: center; }
+.visor-area { position: relative; flex: 1; min-height: 0; overflow: hidden; display: grid; place-items: center; }
 .visor-area img { width: 100%; height: 100%; object-fit: scale-down; cursor: zoom-in; user-select: none; }
 .visor.com-zoom .visor-area { overflow: auto; place-items: start; cursor: grab; }
 .visor.com-zoom .visor-area.arrastando { cursor: grabbing; }
 .visor.com-zoom .visor-area img { height: auto; width: 250%; cursor: zoom-out; }
 .visor .galeria-seta { z-index: 2; }
-.visor-topo { position: absolute; top: 14px; left: 18px; right: 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.visor-legenda { position: absolute; left: 24px; right: 24px; bottom: 20px; color: var(--surface); text-align: center; display: flex; flex-direction: column; gap: 4px; }
+.visor-topo { margin: 0 -6px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.visor-legenda { flex-shrink: 0; max-height: 25vh; overflow-y: auto; color: var(--surface); text-align: center; display: flex; flex-direction: column; gap: 4px; }
 .visor-legenda span { color: var(--vidro-texto); white-space: pre-wrap; }
 
 /* ── Telas do cliente ──────────────────────────────────────────────── */
@@ -580,7 +581,7 @@ body.sem-rolagem { overflow: hidden; }
 }
 @media (max-width: 900px) {
   .galeria { grid-template-columns: 1fr; }
-  .galeria-lateral { position: static; }
+  .galeria-lateral { position: static; order: -1; } /* v40.7: empilhado, o comentário fica acima da imagem */
 }
 @media (max-width: 760px) {
   /* no celular o rodapé não fica congelado: empilhado, cobriria a tabela inteira */

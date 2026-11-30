@@ -5,7 +5,24 @@ Cada versão só é fechada com `npm run verificar` passando.
 | Ambiente | Versão |
 |---|---|
 | Produção | v36.4 (publicada em 25/11/2026) |
-| Dev (local) | v40.6 (em validação) |
+| Dev (local) | v40.7 (em validação) |
+
+## v40.7 — 30/11/2026 — Comentário acima da foto, orçamento no Resumo Econômico e cliques mais rápidos
+
+- **Acompanhamento Fotográfico / Tempo x Caminho**: em tela cheia ("Ampliar") o comentário fica logo abaixo da barra
+  do topo, acima da imagem (antes no pé da tela). Em telas de até 900px (ex.: dentro do iframe do portal) o painel com
+  o comentário sobe para cima da imagem.
+- **Resumo Econômico**: nova coluna "Orçamento (R$)" no grupo Projeção, antes de "Orç. de término" — o mesmo valor
+  por item da coluna Orçamento do Resumo Físico (BD_Orc); na linha da obra, o orçamento total. Entra em "Nomes das
+  colunas" e "Colunas do cliente" como as demais.
+- **Desempenho (atraso nos cliques)**:
+  - A troca de aba desenha na hora; as Novas telas são relidas em segundo plano e só redesenham se mudaram (antes
+    cada clique esperava a resposta de `/api/telas`).
+  - Supabase: o perfil de quem está logado fica 30 s em cache por instância (antes cada requisição, inclusive cada
+    imagem, consultava `perfis`). Alterar/excluir o usuário limpa o cache na hora; em outra instância da Vercel a
+    desativação vale em até 30 s.
+  - Galeria: a lista de imagens da obra fica em cache na aba; ao voltar ela aparece na hora e é conferida em
+    segundo plano.
 
 ## v40.6 — 27/11/2026 — Tela de login no modelo do "Kit - Tela de Login Unità"
 

@@ -2,7 +2,7 @@
  * Aba "Resumo Econômico" — página "IEC" do Power BI e planilha "Resumo Econômico" (aba IEC):
  * uma linha por item do BD_Econômico no mês de referência, com a linha Geral como total.
  */
-import { economicoDoMes } from './base.js';
+import { economicoDoMes, orcamentoGeral } from './base.js';
 import { ITEM_GERAL } from './colunas.js';
 import { compararItens } from './resumo-fisico.js';
 
@@ -13,6 +13,8 @@ import { compararItens } from './resumo-fisico.js';
 export const COLUNAS_ECONOMICO = [
   { campo: 'avanco', titulo: 'Avanço', tipo: 'percentual', grupo: 'Execução' },
   { campo: 'custoLancado', titulo: 'Custo lançado', tipo: 'moeda', grupo: 'Execução' },
+  // v40.7: orçado por item — mesmo valor da coluna "Orçamento" do Resumo Físico (BD_Orc).
+  { campo: 'orcamento', titulo: 'Orçamento', tipo: 'moeda', grupo: 'Projeção' },
   { campo: 'orcamentoTermino', titulo: 'Orç. de término', tipo: 'moeda', grupo: 'Projeção' },
   { campo: 'custoProjetado', titulo: 'Custo projetado total', tipo: 'moeda', grupo: 'Projeção' },
   { campo: 'resultadoProjetado', titulo: 'Resultado projetado', tipo: 'moeda', sinal: true, grupo: 'Resultado' },
@@ -72,13 +74,16 @@ export const INDICADORES_ECONOMICO = {
 export function calcularResumoEconomico(base, chave, referencia) {
   const porItem = base.economico.get(chave)?.get(referencia) ?? new Map();
   const itens = [...porItem.keys()].filter((i) => i !== ITEM_GERAL).sort(compararItens);
+  const orcamentoItens = base.orcamento.get(chave) ?? new Map();
+  const geral = economicoDoMes(base, chave, referencia);
   return {
     referencia,
-    geral: economicoDoMes(base, chave, referencia),
+    geral: geral ? { ...geral, orcamento: orcamentoGeral(base, chave) } : null,
     linhas: itens.map((item) => {
       const linha = porItem.get(item);
       return {
         ...linha,
+        orcamento: orcamentoItens.get(item)?.orcamento ?? null,
         // Comentários do item (no Power BI apareciam em tooltip/página "Comentário IEC").
         comentarios: [
           ['Variações principais', linha.variacoesPrincipais],
