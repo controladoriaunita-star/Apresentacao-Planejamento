@@ -38,8 +38,8 @@ export function blocoPreload() {
   return [INICIO, ...modulosEstaticos().map((m) => `<link rel="modulepreload" href="${m}" />`), FIM].map((l) => `  ${l}`).join('\n');
 }
 
-/** Trecho atual do index.html entre os marcadores (ou null se não houver). */
-export function blocoAtual(html = readFileSync(INDEX, 'utf8')) {
+/** Trecho bruto do index.html entre os marcadores, com as quebras de linha do arquivo (ou null se não houver). */
+function trechoBruto(html) {
   const i = html.indexOf(INICIO);
   const f = html.indexOf(FIM);
   if (i < 0 || f < 0) return null;
@@ -47,10 +47,19 @@ export function blocoAtual(html = readFileSync(INDEX, 'utf8')) {
   return html.slice(inicioLinha, f + FIM.length);
 }
 
+/**
+ * Trecho atual entre os marcadores, com quebras "\n" (ou null se não houver). v40.8: no Windows o Git pode entregar
+ * o index.html com CRLF — a comparação com `blocoPreload()` não depende disso.
+ */
+export function blocoAtual(html = readFileSync(INDEX, 'utf8')) {
+  return trechoBruto(html)?.replaceAll('\r\n', '\n') ?? null;
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const html = readFileSync(INDEX, 'utf8');
-  const atual = blocoAtual(html);
+  const atual = trechoBruto(html);
   if (atual === null) throw new Error(`Marcadores do modulepreload não encontrados em ${INDEX}.`);
-  writeFileSync(INDEX, html.replace(atual, blocoPreload()));
+  const quebra = html.includes('\r\n') ? '\r\n' : '\n'; // mantém a quebra de linha do arquivo
+  writeFileSync(INDEX, html.replace(atual, blocoPreload().replaceAll('\n', quebra)));
   console.log(`✔ index.html: ${modulosEstaticos().length} módulos em modulepreload`);
 }

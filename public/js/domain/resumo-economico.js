@@ -11,10 +11,11 @@ import { compararItens } from './resumo-fisico.js';
  * `grupo` = título da faixa acima das colunas.
  */
 export const COLUNAS_ECONOMICO = [
+  // v40.7: orçado por item — mesmo valor da coluna "Orçamento" do Resumo Físico (BD_Orc).
+  // v40.8: primeira coluna, com faixa própria ("Orçado": curto para caber numa coluna só).
+  { campo: 'orcamento', titulo: 'Orçamento', tipo: 'moeda', grupo: 'Orçado' },
   { campo: 'avanco', titulo: 'Avanço', tipo: 'percentual', grupo: 'Execução' },
   { campo: 'custoLancado', titulo: 'Custo lançado', tipo: 'moeda', grupo: 'Execução' },
-  // v40.7: orçado por item — mesmo valor da coluna "Orçamento" do Resumo Físico (BD_Orc).
-  { campo: 'orcamento', titulo: 'Orçamento', tipo: 'moeda', grupo: 'Projeção' },
   { campo: 'orcamentoTermino', titulo: 'Orç. de término', tipo: 'moeda', grupo: 'Projeção' },
   { campo: 'custoProjetado', titulo: 'Custo projetado total', tipo: 'moeda', grupo: 'Projeção' },
   { campo: 'resultadoProjetado', titulo: 'Resultado projetado', tipo: 'moeda', sinal: true, grupo: 'Resultado' },
