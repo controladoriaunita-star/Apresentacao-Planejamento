@@ -5,7 +5,15 @@ Cada versão só é fechada com `npm run verificar` passando.
 | Ambiente | Versão |
 |---|---|
 | Produção | v36.4 (publicada em 25/11/2026) |
-| Dev (local) | v40.7 (em validação) |
+| Dev (local) | v40.8 (em validação) |
+
+## v40.8 — 30/11/2026 — Orçamento como primeira coluna do Resumo Econômico
+
+- "Orçamento (R$)" passa a ser a primeira coluna do Resumo Econômico, com faixa própria "Orçado" (curta para caber
+  numa coluna só; o Dev pode renomeá-la em "Nomes das colunas"). As chaves de nome e de ocultação da coluna não
+  mudam.
+- `npm run check`: a conferência da lista de `modulepreload` ignora o tipo de quebra de linha (no Windows o Git
+  entrega o `index.html` com CRLF e o check reprovava sem motivo); `npm run preload` mantém a quebra do arquivo.
 
 ## v40.7 — 30/11/2026 — Comentário acima da foto, orçamento no Resumo Econômico e cliques mais rápidos
 
