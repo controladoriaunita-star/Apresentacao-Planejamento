@@ -5,7 +5,14 @@ Cada versão só é fechada com `npm run verificar` passando.
 | Ambiente | Versão |
 |---|---|
 | Produção | v36.4 (publicada em 25/11/2026) |
-| Dev (local) | v40.8 (em validação) |
+| Dev (local) | v40.9 (em validação) |
+
+## v40.9 — 30/11/2026 — Zoom do visor de fotos volta a ampliar
+
+- Acompanhamento Fotográfico / Tempo x Caminho, em tela cheia: o botão "Zoom" (e o duplo clique) ampliam a imagem
+  para 2,5× a área, com rolagem e arraste. Antes a regra geral `img { max-width: 100% }` (base.css) prendia a imagem
+  na largura da tela; e o encaixe `scale-down` parava fotos pequenas no tamanho original — no zoom agora é `contain`.
+- E2E: o teste da galeria confere que a imagem fica de fato maior que a área com o zoom ligado.
 
 ## v40.8 — 30/11/2026 — Orçamento como primeira coluna do Resumo Econômico
 
