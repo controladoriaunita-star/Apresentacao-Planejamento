@@ -207,8 +207,17 @@ export class AutenticacaoLocal {
 }
 
 // ── Supabase ──────────────────────────────────────────────────────────
+/** v40.7 — Validade do perfil em cache por instância (ver AutenticacaoSupabase#cachePerfis). */
+const CACHE_PERFIL_MS = 30_000;
 export class AutenticacaoSupabase {
   porConvite = true;
+
+  /**
+   * v40.7 — Perfil de quem está logado, guardado por alguns segundos nesta instância: antes cada requisição
+   * (inclusive cada imagem) consultava a tabela `perfis` no Supabase. Alterar ou excluir o usuário por aqui limpa o
+   * cache na hora; numa outra instância da Vercel a mudança (ex.: desativar) vale em até CACHE_PERFIL_MS.
+   */
+  #cachePerfis = new Map();
 
   /** `correio` (v36, opcional): envia convite e nova senha pelo Microsoft 365 em vez do e-mail do Supabase. */
   constructor(config, cliente, correio = null) {
@@ -305,7 +314,7 @@ export class AutenticacaoSupabase {
     if (!dados?.u) return null;
     if (dados.m) { // sessão do login Microsoft: não há token do Supabase para renovar
       if (!(dados.exp > Date.now())) return null;
-      const perfil = await this.perfis.obter(dados.u);
+      const perfil = await this.#perfilDaSessao(dados.u);
       return perfil?.ativo ? { usuario: perfil } : null;
     }
     let cookie = null;
@@ -318,8 +327,16 @@ export class AutenticacaoSupabase {
         return null;
       }
     }
-    const perfil = await this.perfis.obter(dados.u);
+    const perfil = await this.#perfilDaSessao(dados.u);
     return perfil?.ativo ? { usuario: perfil, cookie } : null;
+  }
+
+  async #perfilDaSessao(id) {
+    const guardado = this.#cachePerfis.get(id);
+    if (guardado && guardado.ate > Date.now()) return guardado.perfil;
+    const perfil = await this.perfis.obter(id);
+    this.#cachePerfis.set(id, { perfil, ate: Date.now() + CACHE_PERFIL_MS });
+    return perfil;
   }
 
   async sair(req) {
@@ -421,6 +438,7 @@ export class AutenticacaoSupabase {
     if (senha) auth.password = senha;
     if (campos.ativo !== undefined) auth.ban_duration = campos.ativo ? 'none' : '876000h'; // desativado = bloqueado no Auth
     if (Object.keys(auth).length) await this.cliente.atualizarUsuarioAuth(id, auth);
+    this.#cachePerfis.delete(id);
     const atualizado = await this.perfis.atualizar(id, perfil);
     if (!atualizado) throw erro(404, 'Usuário não encontrado.');
     return atualizado;
@@ -428,6 +446,7 @@ export class AutenticacaoSupabase {
 
   async remover(id) {
     if (!(await this.perfis.obter(id))) throw erro(404, 'Usuário não encontrado.');
+    this.#cachePerfis.delete(id);
     await this.cliente.removerUsuarioAuth(id);
     await this.perfis.remover(id);
   }

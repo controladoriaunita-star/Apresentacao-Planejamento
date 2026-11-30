@@ -24,6 +24,12 @@ import { abrirFormMidia } from './admin-midias.js';
 const ICONE_TIPO = { txc: 'caminho', foto: 'camera' };
 
 /**
+ * v40.7 — Lista de imagens já carregada, por usuário + tipo + obra: ao voltar à aba ela aparece na hora e é
+ * conferida em segundo plano (só redesenha se mudou). Antes cada abertura da aba esperava o servidor.
+ */
+const listasEmCache = new Map();
+
+/**
  * Mês exibido (também no PDF): o de referência; se não houver imagens nele, o mais recente anterior
  * (ou o mais recente). `meses` em ordem decrescente.
  */
@@ -36,7 +42,9 @@ export async function renderGaleria(alvo, ctx, tipo) {
   if (!obra) return montar(alvo, vazio('Selecione uma obra no filtro'));
 
   const podeEditar = pode(estado.usuario?.papel, 'editarConteudo');
-  const recarregar = () => renderGaleria(alvo, ctx, tipo);
+  const caminhoLista = `/midias?tipo=${tipo}&chaveObra=${encodeURIComponent(obra.chave)}`;
+  const chaveCache = `${estado.usuario?.id}|${caminhoLista}`;
+  const recarregar = () => { listasEmCache.delete(chaveCache); renderGaleria(alvo, ctx, tipo); };
   const titulo = h('div', { class: 'titulo-pagina' },
     h('div', { class: 'galeria-titulo' },
       h('span', { class: 'galeria-titulo-icone' }, icone(ICONE_TIPO[tipo], { tamanho: 22 })),
@@ -45,12 +53,22 @@ export async function renderGaleria(alvo, ctx, tipo) {
       podeEditar ? h('button', { class: 'btn primary sm so-edicao', type: 'button', onclick: () => abrirFormMidia({ tipo, obra: obra.nome, mes: filtro.referencia }, recarregar) },
         icone('enviar', { tamanho: 16 }), `Cadastrar ${tipo === 'txc' ? 'TxC' : 'fotos'}`) : null));
 
-  montar(alvo, titulo, carregando(3));
-  let lista;
-  try {
-    lista = await api.get(`/midias?tipo=${tipo}&chaveObra=${encodeURIComponent(obra.chave)}`);
-  } catch (e) {
-    return montar(alvo, titulo, alerta('error', 'Não foi possível carregar as imagens', e.message));
+  const emCache = listasEmCache.get(chaveCache);
+  let lista = emCache;
+  if (emCache) {
+    api.get(caminhoLista).then((nova) => {
+      if (JSON.stringify(nova) === JSON.stringify(emCache) || !alvo.isConnected) return;
+      listasEmCache.set(chaveCache, nova);
+      renderGaleria(alvo, ctx, tipo);
+    }).catch(() => {});
+  } else {
+    montar(alvo, titulo, carregando(3));
+    try {
+      lista = await api.get(caminhoLista);
+    } catch (e) {
+      return montar(alvo, titulo, alerta('error', 'Não foi possível carregar as imagens', e.message));
+    }
+    listasEmCache.set(chaveCache, lista);
   }
   lista = midiasDaVisao(lista, visao);
 
@@ -106,7 +124,8 @@ export async function renderGaleria(alvo, ctx, tipo) {
     const descricaoDe = (m) => `${def.nome} — ${obra.nome}${m.grupo ? ` — ${m.grupo}` : ''} — ${fmtMes(mes)}`;
     const descricao = descricaoDe(atual);
     montar(palco,
-      h('img', { src: api.urlArquivo(atual.arquivoId), alt: descricao }),
+      // v40.7: a imagem do palco baixa antes das miniaturas (que usam o mesmo arquivo e ficam com prioridade baixa).
+      h('img', { src: api.urlArquivo(atual.arquivoId), alt: descricao, fetchpriority: 'high', decoding: 'async' }),
       itens.length > 1 ? h('button', { class: 'galeria-seta esquerda', type: 'button', 'aria-label': 'Imagem anterior', disabled: indice === 0, onclick: () => ir(indice - 1) }, icone('direita', { tamanho: 22 })) : null,
       itens.length > 1 ? h('button', { class: 'galeria-seta direita', type: 'button', 'aria-label': 'Próxima imagem', disabled: indice === itens.length - 1, onclick: () => ir(indice + 1) }, icone('direita', { tamanho: 22 })) : null,
       h('div', { class: 'galeria-palco-topo' },
@@ -128,7 +147,7 @@ export async function renderGaleria(alvo, ctx, tipo) {
     miniaturas.classList.toggle('oculto', itens.length < 2);
     montar(miniaturas, itens.map((m, i) => h('button', {
       type: 'button', 'aria-current': String(i === indice), 'aria-label': `Imagem ${i + 1}${m.grupo ? ` — ${m.grupo}` : ''}`, onclick: () => ir(i),
-    }, h('img', { src: api.urlArquivo(m.arquivoId), alt: '', loading: 'lazy' }))));
+    }, h('img', { src: api.urlArquivo(m.arquivoId), alt: '', loading: 'lazy', fetchpriority: 'low', decoding: 'async' }))));
   };
 
   // Teclado: ← → navegam (só enquanto esta página estiver na tela e sem modal aberto).
@@ -224,11 +243,12 @@ function ampliar({ itens, indice: inicial, descricaoDe, aoMudar }) {
     else if (e.key === 'ArrowLeft') { e.preventDefault(); ir(indice - 1); }
   };
   const visor = h('div', { class: 'visor', role: 'dialog', 'aria-modal': 'true', onclick: (e) => { if (e.target === visor || (e.target === area && !zoom)) fechar(); } },
-    area,
-    itens.length > 1 ? [anterior, proxima] : null,
+    // v40.7: comentário acima da imagem (logo abaixo da barra do topo), não mais no pé da tela.
     h('div', { class: 'visor-topo' }, contagem, h('div', { class: 'row' }, botaoZoom,
       h('button', { class: 'btn inverse visor-fechar', type: 'button', onclick: fechar }, icone('x', { tamanho: 18 }), 'Fechar'))),
-    legenda);
+    legenda,
+    area,
+    itens.length > 1 ? [anterior, proxima] : null);
   document.addEventListener('keydown', tecla);
   document.body.append(visor);
   desenhar();

@@ -30,8 +30,12 @@ export function registrarDados(rotas, { planilhas, incc, cadastro, acidentes, ar
     incc.atualizar().catch(() => {}); // segundo plano, no máximo 1× por dia
     // v26: usuário restrito só recebe as linhas das obras liberadas (e, só com o Cliente, sem as colunas "- Obra").
     const aba = (nome, matriz) => semData(filtrarMatriz(matriz, nome, acesso));
-    const [infos, orc, econ] = await Promise.all([
+    // v40.7: tudo em paralelo (antes cadastro, INCC e os 5 documentos de layout eram lidos um após o outro).
+    const doc = (nome) => armazem.ler(nome).catch(() => null);
+    const [infos, orc, econ, cadastros, inccs, layout, escalas, ordem, nomes, ocultas] = await Promise.all([
       planilhas.aba(ABAS.infosGerais), planilhas.aba(ABAS.orcamento), planilhas.aba(ABAS.economico),
+      cadastro.listar(), incc.listar(),
+      doc(DOC_LAYOUT), doc(DOC_ESCALAS), doc(DOC_ORDEM_ABAS), doc(DOC_NOMES_COLUNAS), doc(DOC_COLUNAS_OCULTAS),
     ]);
     return {
       fonte: planilhas.descricao,
@@ -42,13 +46,13 @@ export function registrarDados(rotas, { planilhas, incc, cadastro, acidentes, ar
         [ABAS.orcamento]: aba(ABAS.orcamento, orc),
         [ABAS.economico]: aba(ABAS.economico, econ),
       },
-      cadastro: (await cadastro.listar()).filter((c) => acesso.obra(c.chave)),
-      incc: (await incc.listar()).itens.map(({ mes, indice }) => ({ mes, indice })),
-      layoutResumoGeral: (await armazem.ler(DOC_LAYOUT).catch(() => null))?.layout ?? null,
-      escalasResumoGeral: (await armazem.ler(DOC_ESCALAS).catch(() => null))?.escalas ?? {},
-      ordemAbas: (await armazem.ler(DOC_ORDEM_ABAS).catch(() => null))?.ordem ?? null,
-      nomesColunas: (await armazem.ler(DOC_NOMES_COLUNAS).catch(() => null))?.nomes ?? {},
-      colunasOcultas: (await armazem.ler(DOC_COLUNAS_OCULTAS).catch(() => null))?.ocultas ?? [],
+      cadastro: cadastros.filter((c) => acesso.obra(c.chave)),
+      incc: inccs.itens.map(({ mes, indice }) => ({ mes, indice })),
+      layoutResumoGeral: layout?.layout ?? null,
+      escalasResumoGeral: escalas?.escalas ?? {},
+      ordemAbas: ordem?.ordem ?? null,
+      nomesColunas: nomes?.nomes ?? {},
+      colunasOcultas: ocultas?.ocultas ?? [],
     };
   }
 

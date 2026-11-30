@@ -14,6 +14,7 @@
     "exemplo:carga": "node server/tools/carga-exemplo.mjs",
     "vendor": "node server/tools/copiar-vendor.mjs",
     "fixture": "node tests/fixtures/gerar-exemplo.mjs",
+    "preload": "node server/tools/preload-modulos.mjs",
     "test": "node --test \"tests/domain/*.test.mjs\" \"tests/api/*.test.mjs\"",
     "test:e2e": "playwright test --config playwright.config.cjs",
     "check": "node tests/tools/checar-projeto.mjs",

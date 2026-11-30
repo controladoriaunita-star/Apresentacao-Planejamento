@@ -262,6 +262,8 @@ function ajustarCabecalho() {
 let esperaCabecalho = 0;
 window.addEventListener('resize', () => { cancelAnimationFrame(esperaCabecalho); esperaCabecalho = requestAnimationFrame(ajustarCabecalho); });
 new MutationObserver(() => ajustarCabecalho()).observe(raiz, { childList: true });
+// v40.7: a fonte da marca chega depois da primeira exibição (index.html); a largura das abas muda, então remede.
+document.fonts?.ready.then(ajustarCabecalho).catch(() => {});
 
 // ── Inicialização ────────────────────────────────────────────────────
 async function iniciar() {
@@ -292,14 +294,23 @@ async function carregarTudo() {
   desenhar(); // as telas extras podem chegar depois dos dados: redesenha para o menu e a capa mostrarem
 }
 
+/** Relê as telas extras; devolve true se mudaram (para redesenhar só quando preciso). */
 async function carregarTelas() {
-  telasExtras = await api.get('/telas').catch(() => []);
+  const novas = await api.get('/telas').catch(() => []);
+  const mudou = JSON.stringify(novas) !== JSON.stringify(telasExtras);
+  telasExtras = novas;
+  return mudou;
 }
 
 estado.ouvir(() => { if (!estado.carregando || !estado.bruto) desenhar(); });
+// v40.7: a aba abre na hora com as telas extras já carregadas; a releitura vai em segundo plano e só
+// redesenha se as telas mudaram (antes cada clique esperava a resposta de /telas para aparecer).
 window.addEventListener('hashchange', () => {
-  if (veApresentacoes() && /^\/(obra|cliente|admin\/telas)/.test(caminhoAtual())) carregarTelas().then(desenhar);
-  else desenhar();
+  desenhar();
+  const caminho = caminhoAtual();
+  if (veApresentacoes() && /^\/(obra|cliente|admin\/telas)/.test(caminho)) {
+    carregarTelas().then((mudou) => { if (mudou && caminhoAtual() === caminho) desenhar(); });
+  }
 });
 window.addEventListener('sessao-expirada', () => {
   if (!estado.usuario) return;
