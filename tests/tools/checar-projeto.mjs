@@ -2,12 +2,14 @@
  * Checagens estáticas rodadas antes dos testes (`npm run check`):
  * 1. sintaxe de todo JS (node --check);
  * 2. nenhuma cor hex fora de public/css/tokens.css (regra da identidade visual);
- * 3. nenhum segredo em arquivo versionável (credenciais do Graph, senhas).
+ * 3. nenhum segredo em arquivo versionável (credenciais do Graph, senhas);
+ * 4. lista de modulepreload do index.html em dia com os imports (v40.7; `npm run preload` atualiza).
  */
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { blocoAtual, blocoPreload } from '../../server/tools/preload-modulos.mjs';
 
 const RAIZ = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..');
 const IGNORAR = new Set(['node_modules', 'data', '.git', 'vendor', 'test-results', 'playwright-report', '.claude']);
@@ -65,6 +67,9 @@ for (const arquivo of versionaveis) {
   try { texto = readFileSync(arquivo, 'utf8'); } catch { continue; }
   for (const padrao of SEGREDOS) if (padrao.test(texto)) problemas.push(`possível segredo em ${rel(arquivo)} (${padrao})`);
 }
+
+// 4. modulepreload
+if (blocoAtual() !== blocoPreload()) problemas.push('public/index.html: lista de modulepreload desatualizada — rode `npm run preload`.');
 
 if (problemas.length) {
   console.error(`✖ ${problemas.length} problema(s):\n${problemas.join('\n')}`);

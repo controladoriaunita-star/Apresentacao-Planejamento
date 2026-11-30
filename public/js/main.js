@@ -262,6 +262,8 @@ function ajustarCabecalho() {
 let esperaCabecalho = 0;
 window.addEventListener('resize', () => { cancelAnimationFrame(esperaCabecalho); esperaCabecalho = requestAnimationFrame(ajustarCabecalho); });
 new MutationObserver(() => ajustarCabecalho()).observe(raiz, { childList: true });
+// v40.7: a fonte da marca chega depois da primeira exibição (index.html); a largura das abas muda, então remede.
+document.fonts?.ready.then(ajustarCabecalho).catch(() => {});
 
 // ── Inicialização ────────────────────────────────────────────────────
 async function iniciar() {

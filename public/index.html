@@ -10,7 +10,9 @@
   <link rel="icon" type="image/png" href="assets/brand/favicon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700&display=swap" rel="stylesheet" />
+  <!-- v40.7: a fonte não trava a primeira exibição (carrega em paralelo e entra quando chegar) -->
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700&display=swap" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
   <link rel="stylesheet" href="css/tokens.css" />
   <link rel="stylesheet" href="css/base.css" />
   <link rel="stylesheet" href="css/componentes.css" />
@@ -20,6 +22,84 @@
   <link rel="stylesheet" href="css/impressao.css" />
   <script src="vendor/chart.umd.js" defer></script>
   <script type="module" src="js/main.js"></script>
+  <!-- modulepreload:inicio (gerado por `npm run preload`; não editar à mão) -->
+  <link rel="modulepreload" href="js/core/api.js" />
+  <link rel="modulepreload" href="js/core/dom.js" />
+  <link rel="modulepreload" href="js/core/estado.js" />
+  <link rel="modulepreload" href="js/core/formato.js" />
+  <link rel="modulepreload" href="js/core/roteador.js" />
+  <link rel="modulepreload" href="js/domain/acesso.js" />
+  <link rel="modulepreload" href="js/domain/agregar.js" />
+  <link rel="modulepreload" href="js/domain/base.js" />
+  <link rel="modulepreload" href="js/domain/cadastro-obra.js" />
+  <link rel="modulepreload" href="js/domain/colunas-ocultas.js" />
+  <link rel="modulepreload" href="js/domain/colunas.js" />
+  <link rel="modulepreload" href="js/domain/comentarios-telas.js" />
+  <link rel="modulepreload" href="js/domain/conteudo.js" />
+  <link rel="modulepreload" href="js/domain/informativos.js" />
+  <link rel="modulepreload" href="js/domain/inicio.js" />
+  <link rel="modulepreload" href="js/domain/layout-resumo.js" />
+  <link rel="modulepreload" href="js/domain/nomes-colunas.js" />
+  <link rel="modulepreload" href="js/domain/normalizar.js" />
+  <link rel="modulepreload" href="js/domain/ordem-abas.js" />
+  <link rel="modulepreload" href="js/domain/painel-obras.js" />
+  <link rel="modulepreload" href="js/domain/periodo.js" />
+  <link rel="modulepreload" href="js/domain/permissoes.js" />
+  <link rel="modulepreload" href="js/domain/resumo-economico.js" />
+  <link rel="modulepreload" href="js/domain/resumo-fisico.js" />
+  <link rel="modulepreload" href="js/domain/resumo-geral.js" />
+  <link rel="modulepreload" href="js/domain/seguranca.js" />
+  <link rel="modulepreload" href="js/domain/series.js" />
+  <link rel="modulepreload" href="js/domain/simulacao-fisico.js" />
+  <link rel="modulepreload" href="js/domain/tabelas-esocial.js" />
+  <link rel="modulepreload" href="js/domain/validador-economico.js" />
+  <link rel="modulepreload" href="js/pages/admin-cadastro.js" />
+  <link rel="modulepreload" href="js/pages/admin-fontes.js" />
+  <link rel="modulepreload" href="js/pages/admin-midias.js" />
+  <link rel="modulepreload" href="js/pages/admin-seguranca.js" />
+  <link rel="modulepreload" href="js/pages/admin-telas.js" />
+  <link rel="modulepreload" href="js/pages/admin-usuarios.js" />
+  <link rel="modulepreload" href="js/pages/conta.js" />
+  <link rel="modulepreload" href="js/pages/dashboard-seguranca.js" />
+  <link rel="modulepreload" href="js/pages/exportar-pdf.js" />
+  <link rel="modulepreload" href="js/pages/galeria.js" />
+  <link rel="modulepreload" href="js/pages/informativo-iat.js" />
+  <link rel="modulepreload" href="js/pages/informativo-ist.js" />
+  <link rel="modulepreload" href="js/pages/infos-obra.js" />
+  <link rel="modulepreload" href="js/pages/inicio.js" />
+  <link rel="modulepreload" href="js/pages/login-microsoft.js" />
+  <link rel="modulepreload" href="js/pages/login.js" />
+  <link rel="modulepreload" href="js/pages/piramide-bird.js" />
+  <link rel="modulepreload" href="js/pages/resumo-economico.js" />
+  <link rel="modulepreload" href="js/pages/resumo-fisico.js" />
+  <link rel="modulepreload" href="js/pages/resumo-geral.js" />
+  <link rel="modulepreload" href="js/pages/seguranca-trabalho.js" />
+  <link rel="modulepreload" href="js/pages/tela-extra.js" />
+  <link rel="modulepreload" href="js/ui/busca-lista.js" />
+  <link rel="modulepreload" href="js/ui/busca-obra.js" />
+  <link rel="modulepreload" href="js/ui/comentarios-telas.js" />
+  <link rel="modulepreload" href="js/ui/componentes.js" />
+  <link rel="modulepreload" href="js/ui/detalhe-grafico.js" />
+  <link rel="modulepreload" href="js/ui/editor-colunas-ocultas.js" />
+  <link rel="modulepreload" href="js/ui/editor-layout.js" />
+  <link rel="modulepreload" href="js/ui/editor-nomes-colunas.js" />
+  <link rel="modulepreload" href="js/ui/emails-obra.js" />
+  <link rel="modulepreload" href="js/ui/envio-informativo.js" />
+  <link rel="modulepreload" href="js/ui/filtro-excel.js" />
+  <link rel="modulepreload" href="js/ui/filtros.js" />
+  <link rel="modulepreload" href="js/ui/graficos.js" />
+  <link rel="modulepreload" href="js/ui/icones.js" />
+  <link rel="modulepreload" href="js/ui/imagem.js" />
+  <link rel="modulepreload" href="js/ui/impressao-informativos.js" />
+  <link rel="modulepreload" href="js/ui/informativo.js" />
+  <link rel="modulepreload" href="js/ui/ordenar-abas.js" />
+  <link rel="modulepreload" href="js/ui/painel-obras.js" />
+  <link rel="modulepreload" href="js/ui/planilha.js" />
+  <link rel="modulepreload" href="js/ui/seletor-arquivos.js" />
+  <link rel="modulepreload" href="js/ui/seletor-destino.js" />
+  <link rel="modulepreload" href="js/ui/simulacao-fisico.js" />
+  <link rel="modulepreload" href="js/ui/velocimetro.js" />
+  <!-- modulepreload:fim -->
 </head>
 <body>
   <div id="app" aria-live="polite"></div>

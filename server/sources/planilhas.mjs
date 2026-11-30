@@ -9,6 +9,7 @@
  * - Duas requisições simultâneas pela mesma aba compartilham a mesma leitura.
  * - Em DATA_SOURCE=exemplo, lê tests/fixtures/planilhas-exemplo.json (dados fictícios).
  */
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ABAS } from '../../public/js/domain/colunas.js';
@@ -31,6 +32,7 @@ async function comNovaTentativa(ler) {
 export class FontePlanilhas {
   #memoria = new Map(); // aba → {valores, lidoEm}
   #emAndamento = new Map();
+  #fisicoGravado = new Set(); // `${chave}|${lidoEm}` já gravados no armazém por esta instância
 
   constructor(config, fetchImpl, armazem = new ArmazemLocal(config.dataDir)) {
     this.config = config;
@@ -49,12 +51,38 @@ export class FontePlanilhas {
     return { colunas: valores[0] ?? [], linhas: valores.slice(1), lidoEm };
   }
 
-  /** Linhas do BD_Físico por atividade de uma obra (a aba inteira tem ~25 mil linhas). */
+  /**
+   * Linhas do BD_Físico por atividade de uma obra (a aba inteira tem ~25 mil linhas, ~10 MB).
+   * v40.7: instância sem a aba em memória (ex.: função da Vercel recém-iniciada) lê do armazém só o recorte da obra,
+   * se ele for da mesma leitura do SharePoint que o cache da aba inteira (marca `lidoEm`); a aba inteira carrega
+   * em segundo plano. Sem recorte válido, faz como antes e grava o recorte para a próxima vez.
+   */
   async fisicoDaObra(nomeObra) {
-    const matriz = await this.aba(ABAS.fisicoAtividade);
-    const iNome = matriz.colunas.findIndex((c) => chaveObra(c) === 'nome da obra');
+    const aba = ABAS.fisicoAtividade;
     const chave = chaveObra(nomeObra);
-    return { colunas: matriz.colunas, linhas: matriz.linhas.filter((l) => chaveObra(l[iNome]) === chave), lidoEm: matriz.lidoEm };
+    if (this.graph && !this.#memoria.has(aba)) {
+      const recorte = await this.#recorteGuardado(chave);
+      if (recorte) {
+        this.#valores(aba, false).catch(() => {});
+        return recorte;
+      }
+    }
+    const matriz = await this.aba(aba);
+    const iNome = matriz.colunas.findIndex((c) => chaveObra(c) === 'nome da obra');
+    const resultado = { colunas: matriz.colunas, linhas: matriz.linhas.filter((l) => chaveObra(l[iNome]) === chave), lidoEm: matriz.lidoEm };
+    if (this.graph && !this.#fisicoGravado.has(`${chave}|${matriz.lidoEm}`)) {
+      this.#fisicoGravado.add(`${chave}|${matriz.lidoEm}`);
+      this.armazem.gravar(this.#nomeRecorte(chave), resultado).catch(() => this.#fisicoGravado.delete(`${chave}|${matriz.lidoEm}`));
+    }
+    return resultado;
+  }
+
+  async #recorteGuardado(chave) {
+    const [marca, recorte] = await Promise.all([
+      this.armazem.ler(this.#nomeMarca(ABAS.fisicoAtividade)).catch(() => null),
+      this.armazem.ler(this.#nomeRecorte(chave)).catch(() => null),
+    ]);
+    return marca?.lidoEm && recorte?.lidoEm === marca.lidoEm ? recorte : null;
   }
 
   /**
@@ -96,7 +124,11 @@ export class FontePlanilhas {
       const valores = this.graph ? await comNovaTentativa(() => this.graph.valoresDaAba(nome)) : this.#exemplo(nome);
       const registro = { valores, lidoEm: new Date().toISOString() };
       this.#memoria.set(nome, registro);
-      if (this.graph) await this.armazem.gravar(this.#nomeCache(nome), registro).catch((e) => console.warn(`[cache] não gravou ${nome}: ${e.message}`));
+      if (this.graph) {
+        await this.armazem.gravar(this.#nomeCache(nome), registro).catch((e) => console.warn(`[cache] não gravou ${nome}: ${e.message}`));
+        // v40.7: marca pequena com a data da leitura — diz quais recortes por obra do físico ainda valem.
+        if (nome === ABAS.fisicoAtividade) await this.armazem.gravar(this.#nomeMarca(nome), { lidoEm: registro.lidoEm }).catch(() => {});
+      }
       this.aviso = null;
       return registro;
     } catch (e) {
@@ -109,6 +141,8 @@ export class FontePlanilhas {
   }
 
   #nomeCache = (aba) => `cache/${aba}`;
+  #nomeMarca = (aba) => `cache/${aba}-lido-em`;
+  #nomeRecorte = (chave) => `cache/fisico-obra/${createHash('sha1').update(chave).digest('hex')}`;
 
   #exemplo(nome) {
     this.exemploCache ??= JSON.parse(readFileSync(join(RAIZ, 'tests', 'fixtures', 'planilhas-exemplo.json'), 'utf8'));

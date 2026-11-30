@@ -23,6 +23,15 @@ Cada versão só é fechada com `npm run verificar` passando.
     desativação vale em até 30 s.
   - Galeria: a lista de imagens da obra fica em cache na aba; ao voltar ela aparece na hora e é conferida em
     segundo plano.
+- **Desempenho (demora para aparecer)**:
+  - Galeria: a foto do palco baixa com prioridade alta e as miniaturas com prioridade baixa.
+  - Resumo Físico em instância nova da Vercel: lê do armazém só o recorte da obra (`cache/fisico-obra/…`), válido
+    enquanto for da mesma leitura do SharePoint que a aba inteira (marca `cache/BD_Físico por atividade-lido-em`);
+    a aba inteira (~10 MB) carrega em segundo plano. Sem recorte válido, faz como antes e grava o recorte.
+  - `/api/dados/resumo`: planilhas, cadastro, INCC e os 5 documentos de layout são lidos em paralelo.
+  - `index.html`: todos os módulos JS importados estaticamente vão em `modulepreload` (baixam em paralelo, em vez de
+    nível por nível). `npm run preload` atualiza a lista e o `npm run check` reprova se ela estiver desatualizada.
+  - A fonte do Google não trava mais a primeira exibição; quando chega, o cabeçalho remede as abas.
 
 ## v40.6 — 27/11/2026 — Tela de login no modelo do "Kit - Tela de Login Unità"
 

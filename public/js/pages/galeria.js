@@ -124,7 +124,8 @@ export async function renderGaleria(alvo, ctx, tipo) {
     const descricaoDe = (m) => `${def.nome} — ${obra.nome}${m.grupo ? ` — ${m.grupo}` : ''} — ${fmtMes(mes)}`;
     const descricao = descricaoDe(atual);
     montar(palco,
-      h('img', { src: api.urlArquivo(atual.arquivoId), alt: descricao }),
+      // v40.7: a imagem do palco baixa antes das miniaturas (que usam o mesmo arquivo e ficam com prioridade baixa).
+      h('img', { src: api.urlArquivo(atual.arquivoId), alt: descricao, fetchpriority: 'high', decoding: 'async' }),
       itens.length > 1 ? h('button', { class: 'galeria-seta esquerda', type: 'button', 'aria-label': 'Imagem anterior', disabled: indice === 0, onclick: () => ir(indice - 1) }, icone('direita', { tamanho: 22 })) : null,
       itens.length > 1 ? h('button', { class: 'galeria-seta direita', type: 'button', 'aria-label': 'Próxima imagem', disabled: indice === itens.length - 1, onclick: () => ir(indice + 1) }, icone('direita', { tamanho: 22 })) : null,
       h('div', { class: 'galeria-palco-topo' },
@@ -146,7 +147,7 @@ export async function renderGaleria(alvo, ctx, tipo) {
     miniaturas.classList.toggle('oculto', itens.length < 2);
     montar(miniaturas, itens.map((m, i) => h('button', {
       type: 'button', 'aria-current': String(i === indice), 'aria-label': `Imagem ${i + 1}${m.grupo ? ` — ${m.grupo}` : ''}`, onclick: () => ir(i),
-    }, h('img', { src: api.urlArquivo(m.arquivoId), alt: '', loading: 'lazy' }))));
+    }, h('img', { src: api.urlArquivo(m.arquivoId), alt: '', loading: 'lazy', fetchpriority: 'low', decoding: 'async' }))));
   };
 
   // Teclado: ← → navegam (só enquanto esta página estiver na tela e sem modal aberto).
