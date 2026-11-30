@@ -8,7 +8,8 @@ const ABAS = ['Início', 'Resumo Geral', 'Resumo Físico', 'Resumo Econômico', 
 
 test('primeiro acesso cria o Dev e abre o Início', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByText('Primeiro acesso')).toBeVisible();
+  // v40.6: o login do kit também diz "Configure o primeiro acesso ao app." — procura o título exato
+  await expect(page.getByText('Primeiro acesso', { exact: true })).toBeVisible();
   await page.getByLabel('Nome').fill(DEV.nome);
   await page.getByLabel('E-mail').fill(DEV.email);
   await page.getByLabel('Senha').fill(DEV.senha);
@@ -162,7 +163,7 @@ test('Resumo Econômico (v39): colunas "Sem correção" aparecem no Cliente e o 
   await page.goto('/#/cliente/resumo-economico');
   await expect(tabela.locator('th', { hasText: 'Sem correção' })).toBeVisible();
   await expect(tabela.locator('th', { hasText: 'IEC s/ correção' })).toBeVisible();
-  await expect(tabela.locator('tr.total td')).toHaveCount(10); // Item + 9 colunas
+  await expect(tabela.locator('tr.total td')).toHaveCount(11); // Item + 10 colunas (v40.7: + Orçamento)
 
   await page.locator('[data-teste="colunas-ocultas"]').click();
   const janela = page.getByRole('dialog', { name: /Colunas do cliente/ });
@@ -171,7 +172,7 @@ test('Resumo Econômico (v39): colunas "Sem correção" aparecem no Cliente e o 
   await janela.getByRole('button', { name: 'Salvar' }).click();
   await expect(janela).toHaveCount(0);
   await expect(tabela.locator('th', { hasText: /correção/ })).toHaveCount(0);
-  await expect(tabela.locator('tr.total td')).toHaveCount(8);
+  await expect(tabela.locator('tr.total td')).toHaveCount(9);
   await page.goto('/#/obra/resumo-economico');
   await expect(tabela.locator('th', { hasText: 'IEC s/ correção' })).toBeVisible(); // na Obra continuam
 
