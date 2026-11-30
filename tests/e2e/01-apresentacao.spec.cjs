@@ -412,6 +412,8 @@ test('galeria de fotos: meses, locais, teclado e ampliar', async ({ page }) => {
   await expect(page.locator('.visor .galeria-contagem')).toHaveText('2 / 2');
   await page.locator('.visor').getByRole('button', { name: 'Zoom' }).click();
   await expect(page.locator('.visor')).toHaveClass(/com-zoom/);
+  // v40.9: a imagem cresce de fato (antes o max-width: 100% geral a prendia na largura da área)
+  await expect.poll(() => page.locator('.visor-area').evaluate((a) => a.querySelector('img').offsetWidth > a.clientWidth * 2)).toBe(true);
   await page.locator('.visor').getByRole('button', { name: 'Ajustar à tela' }).click();
   await expect(page.locator('.visor')).not.toHaveClass(/com-zoom/);
   await page.keyboard.press('ArrowLeft');
