@@ -34,6 +34,46 @@ for (const store of ['local', 'supabase']) {
     });
     after(() => srv.fechar());
 
+    test('quase acidente: cadastro, importação com de-para e indicadores separados', async () => {
+      const q = { data: '2026-03-31', obraId: obra.id, tipo: 'QA', categoria: 'Organização e Limpeza', resumo: 'Entulho no corredor' };
+      let r = await dev('POST', '/api/seguranca/acidentes', q);
+      assert.equal(r.status, 201);
+      assert.equal(r.dados.categoria, 'Organização e Limpeza');
+      assert.equal((await dev('POST', '/api/seguranca/acidentes', q)).status, 409);
+      const linhas = [{ Obra: 'OBRA TESTE ANTIGA', Mês: 'Abril/2026', 'Descrição do Quase Acidente': 'Serra sem coifa', 'Categoria Padronizada': 'Máquinas e Equipamentos', __linha: 5 }];
+      r = await dev('POST', '/api/seguranca/importacao/analisar', { linhas, modo: 'quase' });
+      assert.deepEqual([r.dados.totais.novos, r.dados.totais.erros], [1, 0]);
+      assert.deepEqual(r.dados.obrasNaoEncontradas.map((o) => o.nome), ['OBRA TESTE ANTIGA']);
+      const mapaObras = { 'obra teste antiga': obra.id };
+      r = await dev('POST', '/api/seguranca/importacao', { linhas, mapaObras, modo: 'quase' });
+      assert.equal(r.dados.importados, 1);
+      r = await dev('POST', '/api/seguranca/importacao', { linhas, mapaObras, modo: 'quase' });
+      assert.equal(r.dados.importados, 0, 'reimportar não duplica');
+      const lista = await dev('GET', '/api/seguranca/acidentes?tipos=QA&tamanho=todos');
+      assert.equal(lista.dados.total, 2);
+      assert.ok(lista.dados.itens.some((a) => a.data === '2026-04-30'));
+      const ind = (await dev('GET', `/api/seguranca/indicadores?obras=${obra.id}`)).dados.indicadores;
+      assert.equal(ind.quaseAcidentes, 2);
+      for (const a of lista.dados.itens) assert.equal((await dev('DELETE', `/api/seguranca/acidentes/${a.id}`)).status, 200);
+    });
+
+    test('de-para em branco: grava com o nome da planilha e pode ser associado depois', async () => {
+      const linhas = [{ Obra: 'OBRA SO NA PLANILHA', Mês: 'Maio/2026', 'Descrição do Quase Acidente': 'Piso irregular', 'Categoria Padronizada': 'Organização e Limpeza', __linha: 5 }];
+      let r = await dev('POST', '/api/seguranca/importacao', { linhas, modo: 'quase' });
+      assert.deepEqual([r.dados.importados, r.dados.comErro], [1, 0]);
+      const [item] = (await dev('GET', '/api/seguranca/acidentes?tipos=QA&tamanho=todos')).dados.itens;
+      assert.equal(item.obra, 'OBRA SO NA PLANILHA');
+      assert.equal(item.obraId, null);
+      const ind = (await dev('GET', '/api/seguranca/indicadores')).dados.indicadores;
+      assert.equal(ind.quaseAcidentes, 1);
+      r = await dev('POST', '/api/seguranca/importacao', { linhas, modo: 'quase', mapaObras: { 'obra so na planilha': obra.id } });
+      assert.equal(r.dados.importados, 0, 'associar numa reimportação não duplica');
+      r = await dev('PUT', `/api/seguranca/acidentes/${item.id}`, { obraId: obra.id });
+      assert.equal(r.status, 200);
+      assert.deepEqual([r.dados.obra, r.dados.obraPlanilha], ['Obra Teste', null]);
+      assert.equal((await dev('DELETE', `/api/seguranca/acidentes/${item.id}`)).status, 200);
+    });
+
     test('exige login e só aceita obra completa do Cadastro de obras', async () => {
       assert.equal((await anonimo('GET', '/api/seguranca/acidentes')).status, 401);
       let r = await dev('POST', '/api/seguranca/acidentes', acidente({ obraId: outra.id }));
@@ -64,7 +104,7 @@ for (const store of ['local', 'supabase']) {
         linha(),
         linha({ 'Nome do Acidentado': 'Jorgeilson Santos de Jesus', 'Data do Acidente': '2026-04-09', __linha: 3 }),
         linha({ __linha: 4 }), // repetida na própria planilha
-        linha({ 'Nome da Obra': 'MC Desconhecida', __linha: 5 }),
+        linha({ Tipo: 'ABC', __linha: 5 }),
         linha({ 'Data do Acidente': '2025-02-06', 'Nome do Acidentado': 'Arlindo Vitor', Função: 'Líder de Obras', 'Nome da Empresa': 'Tr Materiais', 'Parte do Corpo Atingida': 'Punho', __linha: 6 }),
       ];
       let r = await dev('POST', '/api/seguranca/importacao/analisar', { linhas });
@@ -78,9 +118,9 @@ for (const store of ['local', 'supabase']) {
       assert.equal(r.dados.comErro, 1);
       assert.deepEqual(r.dados.erros.map((e) => e.linha), [5]);
 
-      r = await dev('POST', '/api/seguranca/importacao', { linhas, mapaObras: { 'mc desconhecida': obra.id } });
+      r = await dev('POST', '/api/seguranca/importacao', { linhas });
       assert.equal(r.dados.importados, 0, 'planilha acumulativa: nada entra de novo');
-      assert.equal(r.dados.jaExistentes, 5, 'todas as linhas, inclusive a obra associada pelo de-para, já estão gravadas');
+      assert.equal(r.dados.jaExistentes, 4, 'as linhas válidas já estão gravadas');
       assert.equal((await dev('GET', '/api/seguranca/acidentes')).dados.total, 3);
     });
 
@@ -143,9 +183,15 @@ for (const store of ['local', 'supabase']) {
       // Pode: obras resumidas (sem orçamento), acidentes, indicadores, cadastrar acidente e trocar a própria senha.
       let r = await seg('GET', '/api/seguranca/obras');
       assert.equal(r.status, 200);
-      assert.deepEqual(Object.keys(r.dados[0]).sort(), ['chave', 'cliente', 'id', 'obra', 'sistemaEstrutural']);
+      assert.deepEqual(Object.keys(r.dados[0]).sort(), ['chave', 'cliente', 'emails', 'engenharia', 'id', 'obra', 'sistemaEstrutural']);
       assert.equal((await seg('GET', '/api/seguranca/acidentes')).status, 200);
       assert.equal((await seg('GET', '/api/seguranca/indicadores')).status, 200);
+      // E-mails da obra (cópia da IAT/IST): o papel Segurança grava, mesmo sem acesso ao Cadastro de obras.
+      const obraId = r.dados[0].id;
+      const emails = await seg('PUT', `/api/obras/cadastro/${obraId}/emails`, { emails: ['tst@unita.com.br'] });
+      assert.equal(emails.status, 200, JSON.stringify(emails.dados));
+      assert.deepEqual((await seg('GET', '/api/seguranca/obras')).dados.find((o) => o.id === obraId).emails, ['tst@unita.com.br']);
+      assert.equal((await seg('PUT', `/api/obras/cadastro/${obraId}/emails`, { emails: [] })).status, 200);
       r = await seg('POST', '/api/seguranca/acidentes', acidente({ nomeAcidentado: 'Fulano da Segurança', data: '2026-03-02' }));
       assert.equal(r.status, 201, JSON.stringify(r.dados));
       assert.equal((await seg('POST', '/api/seguranca/importacao/analisar', { linhas: [] })).status, 200);
@@ -155,7 +201,7 @@ for (const store of ['local', 'supabase']) {
       // Não pode: dados das apresentações, cadastro de obras, conteúdo, usuários.
       for (const [metodo, caminho, corpo] of [
         ['GET', '/api/dados/resumo'], ['GET', '/api/obras/cadastro'], ['GET', '/api/telas'], ['GET', '/api/midias'], ['GET', '/api/incc'],
-        ['PUT', '/api/obras/cadastro', { obra: 'X' }], ['POST', '/api/arquivos/envio', { nome: 'a.png', tipo: 'image/png', tamanho: 10 }],
+        ['PUT', '/api/obras/cadastro', { obra: 'X' }],
         ['GET', '/api/usuarios'],
       ]) {
         assert.equal((await seg(metodo, caminho, corpo)).status, 403, `${metodo} ${caminho}`);
@@ -168,6 +214,7 @@ for (const store of ['local', 'supabase']) {
         assert.equal((await ver('POST', '/api/auth/login', { email: 'ver-seg@unita.com.br', senha })).status, 200);
         assert.equal((await ver('GET', '/api/seguranca/acidentes')).status, 200);
         assert.equal((await ver('GET', '/api/seguranca/obras')).status, 403);
+        assert.equal((await ver('PUT', `/api/obras/cadastro/${obraId}/emails`, { emails: [] })).status, 403);
         assert.equal((await ver('POST', '/api/seguranca/acidentes', acidente())).status, 403);
       }
     });

@@ -36,6 +36,8 @@ import { renderConta } from './pages/conta.js';
 import { renderGaleria } from './pages/galeria.js';
 import { renderInicio } from './pages/inicio.js';
 import { renderDefinirSenha, renderLogin, renderPopupMicrosoft, retornoDoEmail, retornoMicrosoft } from './pages/login.js';
+import { renderInformativoIat } from './pages/informativo-iat.js';
+import { renderInformativoIst } from './pages/informativo-ist.js';
 import { renderResumoEconomico } from './pages/resumo-economico.js';
 import { renderResumoFisico } from './pages/resumo-fisico.js';
 import { renderResumoGeral } from './pages/resumo-geral.js';
@@ -68,6 +70,9 @@ const SECOES_ADMIN = [
   { id: 'seguranca', nome: 'Segurança do Trabalho', render: renderAdminSeguranca, capacidade: 'editarSeguranca' },
   // Sub-aba de Segurança do Trabalho (botão "Dashboard Segurança"); não aparece na lista lateral.
   { id: 'seguranca-dashboard', nome: 'Dashboard Segurança', render: renderDashboardSeguranca, capacidade: 'editarSeguranca', dentroDe: 'seguranca' },
+  // Nova IAT / Nova IST (rota #/admin/seguranca-iat/<id|nova>), também dentro de Segurança do Trabalho.
+  { id: 'seguranca-iat', nome: 'IAT', render: renderInformativoIat, capacidade: 'editarSeguranca', dentroDe: 'seguranca' },
+  { id: 'seguranca-ist', nome: 'IST', render: renderInformativoIst, capacidade: 'editarSeguranca', dentroDe: 'seguranca' },
   { id: 'usuarios', nome: 'Usuários', render: renderAdminUsuarios, capacidade: 'administrar' },
   { id: 'fontes', nome: 'Fontes e INCC', render: renderAdminFontes, capacidade: 'editarConteudo' },
 ];
@@ -109,6 +114,7 @@ for (const visao of ['obra', 'cliente']) {
   })));
 }
 rota('/admin/:secao', ({ secao }) => paginaAdmin(SECOES_ADMIN.find((s) => s.id === secao) ?? SECOES_ADMIN[0]));
+rota('/admin/:secao/:id', ({ secao, id }) => paginaAdmin(SECOES_ADMIN.find((s) => s.id === secao) ?? SECOES_ADMIN[0], { id }));
 rota('/conta', () => paginaSimples(renderConta));
 
 // ── Shell ────────────────────────────────────────────────────────────
@@ -165,9 +171,15 @@ function alternarApresentacao() {
 }
 document.addEventListener('fullscreenchange', () => document.body.classList.toggle('apresentando', Boolean(document.fullscreenElement)));
 
+/** Esquece os dados do usuário que saiu (senão o próximo a entrar nesta aba os veria até recarregar). */
+function encerrarSessao() {
+  estado.limparSessao();
+  telasExtras = [];
+}
+
 async function sair() {
   await api.post('/auth/logout').catch(() => {});
-  estado.usuario = null;
+  encerrarSessao();
   iniciar();
 }
 
@@ -200,7 +212,7 @@ async function paginaApresentacao(visao, aba) {
   }
 }
 
-async function paginaAdmin(secao) {
+async function paginaAdmin(secao, params = {}) {
   if (!pode(estado.usuario.papel, secao.capacidade)) return ir(rotaInicial());
   const alvo = h('div', { class: 'painel-admin' });
   montar(raiz, cabecalho(null, null), h('main', { class: 'conteudo' }, h('div', { class: 'admin' },
@@ -213,7 +225,7 @@ async function paginaAdmin(secao) {
   const pronto = veApresentacoes() ? estado.bruto : estado.obrasSeguranca;
   if (bloqueio || !pronto) return montar(alvo, bloqueio ?? carregando(6));
   try {
-    await secao.render(alvo);
+    await secao.render(alvo, params);
   } catch (e) {
     montar(alvo, alerta('error', 'Erro ao montar a seção', e.message));
   }
@@ -250,6 +262,8 @@ function ajustarCabecalho() {
 let esperaCabecalho = 0;
 window.addEventListener('resize', () => { cancelAnimationFrame(esperaCabecalho); esperaCabecalho = requestAnimationFrame(ajustarCabecalho); });
 new MutationObserver(() => ajustarCabecalho()).observe(raiz, { childList: true });
+// v40.7: a fonte da marca chega depois da primeira exibição (index.html); a largura das abas muda, então remede.
+document.fonts?.ready.then(ajustarCabecalho).catch(() => {});
 
 // ── Inicialização ────────────────────────────────────────────────────
 async function iniciar() {
@@ -280,18 +294,27 @@ async function carregarTudo() {
   desenhar(); // as telas extras podem chegar depois dos dados: redesenha para o menu e a capa mostrarem
 }
 
+/** Relê as telas extras; devolve true se mudaram (para redesenhar só quando preciso). */
 async function carregarTelas() {
-  telasExtras = await api.get('/telas').catch(() => []);
+  const novas = await api.get('/telas').catch(() => []);
+  const mudou = JSON.stringify(novas) !== JSON.stringify(telasExtras);
+  telasExtras = novas;
+  return mudou;
 }
 
 estado.ouvir(() => { if (!estado.carregando || !estado.bruto) desenhar(); });
+// v40.7: a aba abre na hora com as telas extras já carregadas; a releitura vai em segundo plano e só
+// redesenha se as telas mudaram (antes cada clique esperava a resposta de /telas para aparecer).
 window.addEventListener('hashchange', () => {
-  if (veApresentacoes() && /^\/(obra|cliente|admin\/telas)/.test(caminhoAtual())) carregarTelas().then(desenhar);
-  else desenhar();
+  desenhar();
+  const caminho = caminhoAtual();
+  if (veApresentacoes() && /^\/(obra|cliente|admin\/telas)/.test(caminho)) {
+    carregarTelas().then((mudou) => { if (mudou && caminhoAtual() === caminho) desenhar(); });
+  }
 });
 window.addEventListener('sessao-expirada', () => {
   if (!estado.usuario) return;
-  estado.usuario = null;
+  encerrarSessao();
   toast('warning', 'Sua sessão expirou', 'Entre novamente.');
   iniciar();
 });

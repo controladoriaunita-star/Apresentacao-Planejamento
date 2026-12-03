@@ -13,6 +13,145 @@ Cada versão só é fechada com `npm run verificar` passando.
   (antes rolava com a barra oculta e as abas pareciam cortadas). Só `public/css/layout.css`. Com o cabeçalho em duas
   linhas (v29) as abas quebram linha e a barra não aparece.
 
+## v40.9 — 30/11/2026 — Zoom do visor de fotos volta a ampliar
+
+- Acompanhamento Fotográfico / Tempo x Caminho, em tela cheia: o botão "Zoom" (e o duplo clique) ampliam a imagem
+  para 2,5× a área, com rolagem e arraste. Antes a regra geral `img { max-width: 100% }` (base.css) prendia a imagem
+  na largura da tela; e o encaixe `scale-down` parava fotos pequenas no tamanho original — no zoom agora é `contain`.
+- E2E: o teste da galeria confere que a imagem fica de fato maior que a área com o zoom ligado.
+
+## v40.8 — 30/11/2026 — Orçamento como primeira coluna do Resumo Econômico
+
+- "Orçamento (R$)" passa a ser a primeira coluna do Resumo Econômico, com faixa própria "Orçado" (curta para caber
+  numa coluna só; o Dev pode renomeá-la em "Nomes das colunas"). As chaves de nome e de ocultação da coluna não
+  mudam.
+- `npm run check`: a conferência da lista de `modulepreload` ignora o tipo de quebra de linha (no Windows o Git
+  entrega o `index.html` com CRLF e o check reprovava sem motivo); `npm run preload` mantém a quebra do arquivo.
+
+## v40.7 — 30/11/2026 — Comentário acima da foto, orçamento no Resumo Econômico e cliques mais rápidos
+
+- **Acompanhamento Fotográfico / Tempo x Caminho**: em tela cheia ("Ampliar") o comentário fica logo abaixo da barra
+  do topo, acima da imagem (antes no pé da tela). Em telas de até 900px (ex.: dentro do iframe do portal) o painel com
+  o comentário sobe para cima da imagem.
+- **Resumo Econômico**: nova coluna "Orçamento (R$)" no grupo Projeção, antes de "Orç. de término" — o mesmo valor
+  por item da coluna Orçamento do Resumo Físico (BD_Orc); na linha da obra, o orçamento total. Entra em "Nomes das
+  colunas" e "Colunas do cliente" como as demais.
+- **Desempenho (atraso nos cliques)**:
+  - A troca de aba desenha na hora; as Novas telas são relidas em segundo plano e só redesenham se mudaram (antes
+    cada clique esperava a resposta de `/api/telas`).
+  - Supabase: o perfil de quem está logado fica 30 s em cache por instância (antes cada requisição, inclusive cada
+    imagem, consultava `perfis`). Alterar/excluir o usuário limpa o cache na hora; em outra instância da Vercel a
+    desativação vale em até 30 s.
+  - Galeria: a lista de imagens da obra fica em cache na aba; ao voltar ela aparece na hora e é conferida em
+    segundo plano.
+- **Desempenho (demora para aparecer)**:
+  - Galeria: a foto do palco baixa com prioridade alta e as miniaturas com prioridade baixa.
+  - Resumo Físico em instância nova da Vercel: lê do armazém só o recorte da obra (`cache/fisico-obra/…`), válido
+    enquanto for da mesma leitura do SharePoint que a aba inteira (marca `cache/BD_Físico por atividade-lido-em`);
+    a aba inteira (~10 MB) carrega em segundo plano. Sem recorte válido, faz como antes e grava o recorte.
+  - `/api/dados/resumo`: planilhas, cadastro, INCC e os 5 documentos de layout são lidos em paralelo.
+  - `index.html`: todos os módulos JS importados estaticamente vão em `modulepreload` (baixam em paralelo, em vez de
+    nível por nível). `npm run preload` atualiza a lista e o `npm run check` reprova se ela estiver desatualizada.
+  - A fonte do Google não trava mais a primeira exibição; quando chega, o cabeçalho remede as abas.
+
+## v40.6 — 27/11/2026 — Tela de login no modelo do "Kit - Tela de Login Unità"
+
+- A tela de entrada segue o modelo único das ferramentas (Cadastro de Fornecedores): painel grafite da marca à
+  esquerda (logo branco, faixa laranja, padrão "UN" a 7%, "Planejamento e Controle · Apresentação de obras") e o
+  cartão "Unità · Planejamento / Bem-vindo" à direita; no celular o painel vira uma faixa no topo.
+- Botão "Entrar com a conta Microsoft" e "Cliente" no visual do kit (`ul-botao`), separador "ou" e nota abaixo do
+  botão. Os formulários (e-mail e senha, primeiro acesso, esqueci a senha, definir senha, pop-up do portal) e a
+  autenticação não mudam.
+- `css/unita-login.css` é o CSS do kit (isolado em `.ul-login`, sem o `@import` das fontes, que o `index.html` já
+  carrega); as imagens são as de `assets/brand/`, iguais às do kit. Saiu o CSS antigo do login de `layout.css`.
+  A checagem de cores aceita as cores do kit nesse arquivo.
+
+## v40.5 — 27/11/2026 — IAT/IST: corpo do e-mail no layout do PDF e envio pelo papel Segurança
+
+- **Corpo no layout do PDF**: o e-mail leva a mesma folha da planilha (cabeçalho com o logo, faixas das seções,
+  rótulos em cinza, mesmas mesclagens), montada no navegador com estilos inline para o Outlook. As fotos ficam só no
+  PDF anexo (no corpo, "Foto no PDF anexo" no lugar). Na IST vão as duas folhas (IST e Contra-Relatório). A tela de
+  envio mostra a prévia em "Ver o corpo do e-mail". O servidor limpa do HTML scripts, iframes e eventos; sem a folha,
+  usa a ficha em texto como antes.
+- **Papel Segurança envia pelo app**: antes não conseguia subir o PDF do anexo (nem fotos e evidências da IAT/IST) nem
+  abrir arquivos. Agora sobe arquivos e vê/apaga **só os da Segurança** (fotos, evidências e PDFs das IAT/IST) e os que
+  ele mesmo enviou — nada das apresentações. Ligar arquivo a uma apresentação continua exigindo o Planejamento.
+- Testes: API (papel Segurança com arquivos próprios e de terceiros, envio com corpo em tabela e limpeza do HTML) e
+  tela (prévia do corpo; papel Segurança envia a IAT).
+
+## v40.4 — 27/11/2026 — "Sair" limpa os dados da aba
+
+- Ao clicar em **Sair** (ou quando a sessão expira), os dados do usuário que estava na aba ficavam na memória até
+  recarregar a página: quem entrasse em seguida na mesma aba podia ver obras e dados do anterior (por exemplo, o papel
+  Segurança via o Cadastro de obras completo do Dev). Agora "Sair" esquece tudo (dados das apresentações, obras da
+  Segurança, cálculos em cache e telas extras), e uma carga ainda em andamento do usuário anterior é descartada.
+- Preferências do navegador (filtro de obras e mês, colunas fixadas) continuam como antes.
+- `estado.limparSessao()` em `core/estado.js`; teste de tela do papel Segurança sem o recarregamento que contornava o
+  problema (falha com o código anterior).
+
+## v40.3 — 27/11/2026 — IAT/IST: só para os e-mails da obra, da caixa de quem está logado
+
+- **Sem destinatário fixo**: a IAT, a IAT Metrocasa e a IST não vão mais para acidentes@unitaengenharia.com.br nem para
+  comunicacao.acidentes@metrocasa.com.br. Vão só para os e-mails cadastrados na obra (Segurança do Trabalho → E-mails
+  das obras), todos em "Para". Para continuar mandando a um desses endereços, basta cadastrá-lo na obra.
+- Obra sem e-mail cadastrado: "Enviar por e-mail" avisa onde cadastrar e não abre o envio (o servidor também recusa).
+- **Remetente = quem está logado**: no Graph o e-mail sai da caixa do Microsoft 365 da pessoa e fica nos Itens
+  Enviados dela; a tela mostra essa caixa em "De". Conta sem caixa no 365: erro explica. No SMTP continua saindo de
+  `EMAIL_REMETENTE`, com "responder para" quem enviou. O histórico de envios guarda também `de`.
+- Os rodapés das fichas (texto das planilhas SMS-IAT/IST) não mudaram.
+- Testes: domínio, API (obra sem e-mail, remetente = usuário, cabeçalhos do .eml) e tela (06-envio-email).
+
+## v40.2 — 27/11/2026 — Envio da IAT/IST por e-mail: anexos grandes e confirmação na hora
+
+- **Anexos grandes**: o Microsoft Graph recusa pedidos acima de 4 MB, e os PDFs com fotos (principalmente a IST, com
+  2 PDFs) passavam disso — o e-mail não saía. Até 3 MB no total continua o `sendMail` de antes; acima, o servidor cria
+  o rascunho, sobe cada PDF por **sessão de upload** (em partes) e envia (fica em Itens Enviados). Esse caminho exige a
+  permissão de aplicativo **Mail.ReadWrite** além da Mail.Send; sem ela, a mensagem de erro diz qual falta.
+- O token da Microsoft é reaproveitado até perto de expirar (antes era pedido a cada envio).
+- **Confirmação na hora**: "Enviar por e-mail" abre direto a tela com De, Para, Cópia, Assunto e corpo, sem o aviso
+  "Gerando o PDF para anexar". Os PDFs são gerados e enviados ao armazenamento enquanto o usuário confere; cada anexo
+  aparece "preparando" e vira link quando fica pronto. Na IST, cada PDF sobe assim que fica pronto. "Enviar e-mail"
+  mostra "Enviando…" e, se clicado antes dos anexos, envia assim que eles ficam prontos.
+- As bibliotecas do PDF começam a carregar ao abrir a IAT/IST, e não no clique.
+- Nada muda no conteúdo do PDF, nos destinatários, nas pendências nem no histórico de envios.
+- Testes: Graph simulado (token reaproveitado, anexo grande em partes, falta de Mail.ReadWrite) e tela
+  (`tests/e2e/06-envio-email.spec.cjs`, com `EMAIL_ENVIO=arquivo`).
+
+## v40.1 — 26/11/2026 — Papel Segurança cadastra os e-mails das obras
+
+- Segurança do Trabalho ganhou o botão **E-mails das obras**: lista das obras (com busca) e a contagem de e-mails de
+  cada uma; "Cadastrar e-mails" abre o mesmo diálogo do Cadastro de obras. Assim o papel **Segurança**, que não abre o
+  Cadastro de obras, mantém quem recebe a IAT e a IST em cópia.
+- `PUT /api/obras/cadastro/:id/emails` passa a exigir `editarSeguranca` (Dev, Planejamento e Segurança) em vez de
+  `editarConteudo` (Dev e Planejamento). `GET /api/seguranca/obras` devolve também `emails`.
+- O diálogo de e-mails saiu de `pages/admin-cadastro.js` para `ui/emails-obra.js` (o Cadastro de obras não muda).
+- Testes: API (Segurança grava, Viewer não) e tela (papel Segurança cadastra um e-mail). Sem mudança de banco.
+
+## v40 — 26/11/2026 — Segurança do Trabalho: Pirâmide de Bird, quase acidentes, IAT e IST
+
+Traz para o app as versões v23 a v26 do módulo Segurança do Trabalho feitas à parte (repositório
+`lucaspinheirost-jpg/Apresentacao-Planejamento`, que numerava as versões a partir da v22). Nada do que já existia
+mudou além do necessário para encaixar.
+
+- **Pirâmide de Bird** como primeiro botão do Dashboard Segurança (`pages/piramide-bird.js`), com os níveis da Unità
+  (FT grave · CPT + SPT lesão leve · TRJ dano material · QA quase acidente) e cores próprias por classificação.
+- **De-para de obras com busca** na importação (`ui/busca-obra.js`, `ui/busca-lista.js`), gravado de uma vez; de-para
+  em branco importa com o nome da planilha (`obraPlanilha`).
+- **Quase acidentes** (tipo QA, 14 categorias padronizadas) e importação da aba Base Consolidada. Não entram nos
+  totais nem nos gráficos de acidentes, só na base da pirâmide.
+- **IAT, IAT Metrocasa e IST** (botões Nova IAT / Nova IST e sub-abas Ocorrências · IAT · IST), com tabelas do eSocial,
+  PDF gerado no navegador (html2canvas + jsPDF em `public/vendor`) e **envio pelo servidor** (`server/email/envio.mjs`,
+  `EMAIL_ENVIO` = `graph`, `smtp` ou `arquivo` — ver `.env.example`). O botão "Novo acidente" passa a "Nova Ocorrência".
+- **Cadastro de obras → Cadastrar e-mails** (`PUT /api/obras/cadastro/:id/emails`): cópia dos envios de IAT/IST.
+- `npm run exemplo` grava a carga de exemplo da planilha de acidentes quando `data/exemplo` está vazia;
+  `npm run exemplo:carga` recria.
+- Encaixe no app atual: as rotas de IAT/IST usam a capacidade `editarSeguranca` (como o resto da Segurança, então o
+  papel Segurança também acessa); as telas leem as obras por `estado.cadastros()` e `GET /api/seguranca/obras` passa a
+  devolver também `engenharia` (Engenheiro Residente da IAT). Os filtros de acesso por obra (v26 deste app) seguem
+  valendo nas consultas de acidentes.
+- Supabase: rodar **`007_quase_acidentes.sql`** e **`008_informativos.sql`** (no outro repositório eram 004 e 005,
+  números que aqui já estavam em uso) antes de publicar.
+
 ## v39 — 26/11/2026 — Colunas "Sem correção" de volta no Econômico do Cliente
 
 - Resumo Econômico na apresentação **Cliente**: as colunas **Resultado s/ correção** e **IEC s/ correção** voltam a

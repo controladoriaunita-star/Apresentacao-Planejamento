@@ -8,6 +8,7 @@ import { fmtDataHora } from '../core/formato.js';
 import { estado } from '../core/estado.js';
 import { CAMPOS_CADASTRO, GRUPOS_CADASTRO } from '../domain/cadastro-obra.js';
 import { abrirModal, alerta, badge, botaoAcao, campo, confirmar, toast } from '../ui/componentes.js';
+import { botaoEmailsObra } from '../ui/emails-obra.js';
 import { icone } from '../ui/icones.js';
 import { linhasComoObjetos } from '../ui/planilha.js';
 import { seletorArquivos } from '../ui/seletor-arquivos.js';
@@ -44,7 +45,12 @@ export function renderAdminCadastro(alvo) {
   };
 
   // Obras das planilhas + obras só cadastradas
-  const linhas = base.obras.map((o) => ({ obra: o, cadastro: porChave.get(o.chave) }));
+  const chavesPlanilha = new Set(base.obras.map((o) => o.chave));
+  const linhas = [
+    ...base.obras.map((o) => ({ obra: o, cadastro: porChave.get(o.chave) })),
+    ...cadastros.filter((c) => c.id && !chavesPlanilha.has(c.chave)).sort((a, b) => a.obra.localeCompare(b.obra, 'pt-BR'))
+      .map((c) => ({ obra: { nome: c.obra, chave: c.chave, cliente: c.cliente }, cadastro: c })),
+  ];
   montar(alvo,
     h('div', { class: 'titulo-pagina' },
       h('div', {}, h('h1', {}, 'Cadastro de obras'),
@@ -53,13 +59,16 @@ export function renderAdminCadastro(alvo) {
         h('button', { class: 'btn secondary', type: 'button', onclick: abrirImportacao }, icone('enviar', { tamanho: 16 }), 'Importar planilha'),
         h('button', { class: 'btn primary', type: 'button', onclick: () => abrirForm({}, recarregar) }, 'Nova obra'))),
     h('div', { class: 'sheet', style: { marginTop: '16px' } }, h('table', { class: 'lista-admin' },
-      h('thead', {}, h('tr', {}, h('th', { class: 'first' }, 'Obra'), h('th', {}, 'Cliente'), h('th', {}, 'Nº UH'), h('th', {}, 'Área equiv.'), h('th', {}, 'INCC base'), h('th', {}, 'Atualizado'), h('th', {}))),
+      h('thead', {}, h('tr', {}, h('th', { class: 'first' }, 'Obra'), h('th', {}, 'Cliente'), h('th', {}, 'Nº UH'), h('th', {}, 'Área equiv.'), h('th', {}, 'INCC base'), h('th', {}, 'E-mails da obra'), h('th', {}, 'Atualizado'), h('th', {}))),
       h('tbody', {}, linhas.map(({ obra, cadastro }) => h('tr', {},
         h('td', { class: 'first' }, obra.nome, cadastro ? null : [' ', badge('sem cadastro', 'warning')]),
         h('td', { class: 'esq' }, cadastro?.cliente ?? obra.cliente ?? '—'),
         h('td', {}, cadastro?.numeroUH ?? '—'),
         h('td', {}, cadastro?.areaEquivalente ?? '—'),
         h('td', {}, cadastro?.inccBase ?? '—'),
+        h('td', { class: 'esq' }, cadastro
+          ? botaoEmailsObra(cadastro, recarregar)
+          : h('span', { class: 'muted small' }, 'Cadastre a obra primeiro')),
         h('td', { class: 'muted' }, cadastro ? fmtDataHora(cadastro.atualizadoEm) : '—'),
         h('td', { class: 'acoes' },
           h('button', { class: 'btn ghost sm', type: 'button', onclick: () => abrirForm(cadastro ?? { obra: obra.nome, cliente: obra.cliente, uau: obra.uau }, recarregar) }, cadastro ? 'Editar' : 'Cadastrar'),
