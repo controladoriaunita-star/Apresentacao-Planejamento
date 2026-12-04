@@ -5,7 +5,15 @@ Cada versão só é fechada com `npm run verificar` passando.
 | Ambiente | Versão |
 |---|---|
 | Produção | v36.4 (publicada em 25/11/2026) |
-| Dev (local) | v41 (em validação) |
+| Dev (local) | v41.1 (em validação) |
+
+## v41.1 — 04/12/2026 — INCC: "Buscar meses novos" sem falso erro
+
+- Quando o Banco Central ainda não publicou o mês seguinte ao último da série, a API do SGS responde **404 "Value(s)
+  not found"** em vez de uma lista vazia, e o app mostrava "Falha na atualização — Banco Central respondeu 404".
+  Agora esse 404 conta como "nenhum mês novo" ("O INCC já estava atualizado"); outros erros continuam aparecendo.
+  Hoje a série 192 vai até out/26 (nov/26 ainda não publicado). Só `server/sources/incc.mjs`.
+- Testes novos: `tests/api/incc.test.mjs` (meses encadeados, 404 sem meses novos e erro real).
 
 ## v41 — 26/11/2026 — barra de rolagem no menu de abas
 

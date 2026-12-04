@@ -50,8 +50,10 @@ export class FonteIncc {
     const [ano, mes] = somarMeses(ultimo.mes, 1).split('-');
     const url = `https://api.bcb.gov.br/dados/serie/bcdata.sgs.${encodeURIComponent(this.config.incc.serieSgs)}/dados?formato=json&dataInicial=01/${mes}/${ano}`;
     const res = await this.fetch(url, { signal: AbortSignal.timeout(30_000) });
-    if (!res.ok) throw new Error(`Banco Central respondeu ${res.status}`);
-    const variacoes = await res.json();
+    // O SGS responde 404 ("Value(s) not found") quando ainda não há mês publicado depois do último da série:
+    // não é falha, só não há meses novos.
+    if (!res.ok && res.status !== 404) throw new Error(`Banco Central respondeu ${res.status}`);
+    const variacoes = res.ok ? await res.json() : [];
 
     let anterior = ultimo;
     let novos = 0;
