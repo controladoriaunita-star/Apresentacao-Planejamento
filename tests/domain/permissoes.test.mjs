@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { acessoDe } from '../../public/js/domain/acesso.js';
-import { capacidadeMidia, papelValido, pode } from '../../public/js/domain/permissoes.js';
+import { capacidadeMidia, papelValido, pode, podeGerenciarPapel } from '../../public/js/domain/permissoes.js';
 
 test('Exportar PDF da apresentação Cliente: só Dev e Planejamento', () => {
   assert.equal(pode('dev', 'exportarPdf'), true);
@@ -47,4 +47,14 @@ test('papel Obra sem obras vinculadas (null ou vazio) não vê nenhuma obra', ()
   // Viewer sem lista continua vendo tudo (compatível com a v26).
   assert.equal(acessoDe({ papel: 'viewer', obras: null }).todasObras, true);
   assert.equal(acessoDe({ papel: 'planejamento', obras: [] }).restrito, false);
+});
+
+test('v41.3 — usuários: Dev gerencia todos os papéis; Planejamento todos menos Dev; os outros, nenhum', () => {
+  const papeis = ['dev', 'planejamento', 'seguranca', 'obra', 'viewer'];
+  assert.deepEqual(papeis.filter((p) => pode(p, 'gerenciarUsuarios')), ['dev', 'planejamento']);
+  assert.deepEqual(papeis.filter((alvo) => podeGerenciarPapel('dev', alvo)), papeis);
+  assert.deepEqual(papeis.filter((alvo) => podeGerenciarPapel('planejamento', alvo)), ['planejamento', 'seguranca', 'obra', 'viewer']);
+  for (const quem of ['seguranca', 'obra', 'viewer']) assert.equal(papeis.some((alvo) => podeGerenciarPapel(quem, alvo)), false, quem);
+  assert.equal(podeGerenciarPapel('planejamento', 'chefe'), false, 'papel inválido');
+  assert.equal(pode('planejamento', 'administrar'), false, 'diagnóstico e layout continuam só do Dev');
 });

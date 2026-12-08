@@ -5,7 +5,20 @@ Cada versão só é fechada com `npm run verificar` passando.
 | Ambiente | Versão |
 |---|---|
 | Produção | v41.2 (publicada em 08/12/2026) |
-| Dev (local) | v41.2 |
+| Dev (local) | v41.3 (em validação) |
+
+## v41.3 — 08/12/2026 — Planejamento cadastra usuários
+
+- O **Planejamento** passa a abrir **Administração → Usuários** e cadastra, edita, desativa e exclui usuários de
+  qualquer papel **menos Dev** (Planejamento, Segurança, Obra e Viewer, com o acesso por obra). Usuários Dev aparecem
+  na lista, mas sem Editar/Excluir, e "Dev" não aparece na escolha do papel. Ninguém dá a outro (nem a si) mais acesso
+  do que tem.
+- Capacidade nova `gerenciarUsuarios` (Dev e Planejamento) e regra `podeGerenciarPapel` em
+  `public/js/domain/permissoes.js`. O **servidor bloqueia** (403): criar ou promover a Dev e editar, excluir ou
+  reenviar o acesso de um usuário Dev. `administrar` (diagnóstico, layout, nomes e colunas ocultas, comentários) segue
+  só do Dev.
+- Ninguém muda o próprio papel nem se desativa (antes a regra era só para o Dev).
+- Sem migration. Testes: `permissoes.test.mjs`, `contrato.mjs` (local e Supabase) e e2e `04-acesso-por-obra`.
 
 ## v41.2 — 08/12/2026 — Papel Obra (equipe de obra)
 

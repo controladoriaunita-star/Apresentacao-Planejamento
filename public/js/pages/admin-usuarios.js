@@ -1,5 +1,7 @@
 /**
- * Administração → Usuários (somente Dev): criar, mudar papel, desativar e redefinir senha.
+ * Administração → Usuários (Dev e Planejamento): criar, mudar papel, desativar e redefinir senha.
+ * v41.3: o Planejamento gerencia todos os papéis menos Dev — não vê Dev na lista de papéis nem edita/exclui usuários
+ * Dev (o servidor também bloqueia).
  * Com o Supabase (`estado.convite`) o Dev não define senha: o usuário recebe um convite por e-mail e cria a sua.
  * v26: para o papel Viewer, escolhe quais obras (todas ou só as marcadas) e qual apresentação (Obra, Cliente ou
  * ambas) a pessoa vê — regras em domain/acesso.js, aplicadas pelo servidor.
@@ -13,7 +15,7 @@ import { h, montar } from '../core/dom.js';
 import { fmtDataHora } from '../core/formato.js';
 import { estado } from '../core/estado.js';
 import { APRESENTACOES } from '../domain/acesso.js';
-import { PAPEIS } from '../domain/permissoes.js';
+import { PAPEIS, podeGerenciarPapel } from '../domain/permissoes.js';
 import { abrirModal, alerta, badge, botaoAcao, campo, carregando, confirmar, toast } from '../ui/componentes.js';
 
 export async function renderAdminUsuarios(alvo) {
@@ -40,8 +42,8 @@ export async function renderAdminUsuarios(alvo) {
           h('td', {}, situacao(u)),
           h('td', { class: 'muted' }, fmtDataHora(u.ultimoAcesso)),
           h('td', { class: 'acoes' },
-            h('button', { class: 'btn ghost sm', type: 'button', onclick: () => abrirForm(u, desenhar) }, 'Editar'),
-            u.id !== estado.usuario.id ? h('button', { class: 'btn ghost sm', type: 'button', onclick: async () => {
+            gerenciavel(u) ? h('button', { class: 'btn ghost sm', type: 'button', onclick: () => abrirForm(u, desenhar) }, 'Editar') : null,
+            u.id !== estado.usuario.id && gerenciavel(u) ? h('button', { class: 'btn ghost sm', type: 'button', onclick: async () => {
               if (!(await confirmar('Excluir usuário?', `${u.nome} perderá o acesso.`, { rotulo: 'Excluir', perigo: true }))) return;
               await api.del(`/usuarios/${u.id}`);
               toast('success', 'Usuário excluído');
@@ -50,6 +52,8 @@ export async function renderAdminUsuarios(alvo) {
   };
   await desenhar();
 }
+
+const gerenciavel = (u) => podeGerenciarPapel(estado.usuario.papel, u.papel);
 
 function situacao(u) {
   if (!u.ativo) return badge('Inativo', 'neutral');
@@ -141,7 +145,8 @@ function abrirForm(inicial, aoSalvar) {
   const erro = h('div');
   const nome = h('input', { value: inicial.nome ?? '', autocomplete: 'off' });
   const email = h('input', { type: 'email', value: inicial.email ?? '', disabled: editando, autocomplete: 'off' });
-  const papel = h('select', {}, Object.entries(PAPEIS).map(([k, p]) => h('option', { value: k, selected: k === (inicial.papel ?? 'viewer') }, p.nome)));
+  const papel = h('select', {}, Object.entries(PAPEIS).filter(([k]) => podeGerenciarPapel(estado.usuario.papel, k))
+    .map(([k, p]) => h('option', { value: k, selected: k === (inicial.papel ?? 'viewer') }, p.nome)));
   const senha = h('input', { type: 'password', autocomplete: 'new-password', placeholder: editando ? 'Deixe vazio para manter' : 'Mínimo de 8 caracteres' });
   const ativo = h('input', { type: 'checkbox', checked: inicial.ativo !== false });
   const tipoInicial = tipoLogin(inicial);
