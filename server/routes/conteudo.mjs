@@ -1,5 +1,6 @@
 /**
  * Conteúdo cadastrado pelo Planejamento: arquivos, mídias (TxC/fotos) e telas do cliente.
+ * v41.2: as fotos do acompanhamento também pelo papel Obra, só das obras vinculadas a ele.
  *
  * Envio de arquivo em dois passos (mesmo contrato nos dois modos de armazenamento):
  *   1. POST /api/arquivos/envio {nome, tipo, tamanho} → { arquivo?, envio: { modo, url, metodo, cabecalhos } }
@@ -9,7 +10,7 @@
 import { podeVerMidia, podeVerTela } from '../../public/js/domain/acesso.js';
 import { normalizarMidia, normalizarTela } from '../../public/js/domain/conteudo.js';
 import { arquivosDoInformativo } from '../../public/js/domain/informativos.js';
-import { pode } from '../../public/js/domain/permissoes.js';
+import { capacidadeMidia, pode } from '../../public/js/domain/permissoes.js';
 import { enviarBinario, enviarJson, erro, lerCorpo, lerJson } from '../http/respostas.mjs';
 import { TIPOS_ACEITOS } from '../store/arquivos.mjs';
 
@@ -19,9 +20,11 @@ const nomeSeguro = (nome) => String(nome ?? 'arquivo').replace(/[\\/:*?"<>|]+/g,
 export function registrarConteudo(rotas, { arquivos, midias, telas, iat, ist, config }) {
   const limite = config.limiteUploadMB * 1024 * 1024;
 
-  // Subir arquivo: Dev, Planejamento e também o papel Segurança (PDF do e-mail, fotos e evidências da IAT/IST).
-  // Só sobe: ligar o arquivo a uma apresentação (mídias, telas) continua exigindo editarConteudo.
-  rotas.adicionar('POST', '/api/arquivos/envio', { permissao: 'editarSeguranca' }, async ({ req, res, usuario }) => {
+  // Subir arquivo: Dev, Planejamento e também os papéis Segurança (PDF do e-mail, fotos e evidências da IAT/IST)
+  // e Obra (fotos do acompanhamento). Só sobe: ligar o arquivo a uma apresentação continua exigindo a capacidade
+  // da mídia ou da tela (abaixo).
+  const ENVIAR = ['editarSeguranca', 'editarFotos'];
+  rotas.adicionar('POST', '/api/arquivos/envio', { permissao: ENVIAR }, async ({ req, res, usuario }) => {
     const { nome, tipo, tamanho } = await lerJson(req);
     if (!TIPOS_ACEITOS[tipo]) throw erro(415, MENSAGEM_TIPO);
     if (!(Number(tamanho) > 0)) throw erro(400, 'Arquivo vazio.');
@@ -31,7 +34,7 @@ export function registrarConteudo(rotas, { arquivos, midias, telas, iat, ist, co
   });
 
   // Envio pelo servidor: corpo binário cru (portável para PHP com php://input).
-  rotas.adicionar('POST', '/api/arquivos', { permissao: 'editarSeguranca' }, async ({ req, res, usuario }) => {
+  rotas.adicionar('POST', '/api/arquivos', { permissao: ENVIAR }, async ({ req, res, usuario }) => {
     const tipo = String(req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase();
     if (!TIPOS_ACEITOS[tipo]) throw erro(415, MENSAGEM_TIPO);
     const nome = nomeSeguro(decodeURIComponent(String(req.headers['x-nome-arquivo'] ?? 'arquivo')));
@@ -78,8 +81,8 @@ export function registrarConteudo(rotas, { arquivos, midias, telas, iat, ist, co
   });
 
   /** Descarta um arquivo cujo envio direto falhou (ou que não chegou a ser usado). */
-  // Papel Segurança só apaga o que ele mesmo enviou (ex.: PDF de um envio cancelado).
-  rotas.adicionar('DELETE', '/api/arquivos/:id', { permissao: 'editarSeguranca' }, async ({ req, res, params, usuario }) => {
+  // Papéis Segurança e Obra só apagam o que eles mesmos enviaram (ex.: PDF de um envio cancelado).
+  rotas.adicionar('DELETE', '/api/arquivos/:id', { permissao: ENVIAR }, async ({ req, res, params, usuario }) => {
     if (!pode(usuario.papel, 'editarConteudo')) {
       const registro = await arquivos.registro(params.id).catch(() => null);
       if (!registro || registro.enviadoPor !== usuario.email) throw erro(403, 'Seu perfil não tem permissão para esta ação.');
@@ -97,21 +100,37 @@ export function registrarConteudo(rotas, { arquivos, midias, telas, iat, ist, co
     enviarJson(req, res, 200, lista);
   });
 
-  rotas.adicionar('POST', '/api/midias', { permissao: 'editarConteudo' }, async ({ req, res, usuario }) => {
+  /**
+   * v41.2 — Quem grava a mídia: fotos exigem editarFotos e TxC editarConteudo; o papel Obra (restrito) só mexe
+   * nas fotos das obras vinculadas a ele.
+   */
+  function exigirMidia(midia, usuario, acesso) {
+    if (!pode(usuario.papel, capacidadeMidia(midia.tipo))) throw erro(403, 'Seu perfil não tem permissão para esta ação.');
+    if (!acesso.obra(midia.chaveObra)) throw erro(403, 'Esta obra não está vinculada ao seu usuário.');
+  }
+  const EDITAR_MIDIA = ['editarFotos', 'editarConteudo'];
+
+  rotas.adicionar('POST', '/api/midias', { permissao: EDITAR_MIDIA }, async ({ req, res, usuario, acesso }) => {
     const dados = validar(normalizarMidia, await lerJson(req));
+    exigirMidia(dados, usuario, acesso);
     enviarJson(req, res, 201, await midias.inserir({ ...dados, criadoPor: usuario.email }));
   });
 
-  rotas.adicionar('PUT', '/api/midias/:id', { permissao: 'editarConteudo' }, async ({ req, res, params, usuario }) => {
+  rotas.adicionar('PUT', '/api/midias/:id', { permissao: EDITAR_MIDIA }, async ({ req, res, params, usuario, acesso }) => {
     const atual = await midias.obter(params.id);
     if (!atual) throw erro(404, 'Mídia não encontrada.');
+    exigirMidia(atual, usuario, acesso);
     const dados = validar(normalizarMidia, { ...atual, ...(await lerJson(req)) });
+    exigirMidia(dados, usuario, acesso); // nem virar TxC nem ir para uma obra não vinculada
     const atualizada = await midias.atualizar(params.id, { ...dados, atualizadoPor: usuario.email });
     if (dados.arquivoId !== atual.arquivoId) await arquivos.remover(atual.arquivoId); // imagem substituída
     enviarJson(req, res, 200, atualizada);
   });
 
-  rotas.adicionar('DELETE', '/api/midias/:id', { permissao: 'editarConteudo' }, async ({ req, res, params }) => {
+  rotas.adicionar('DELETE', '/api/midias/:id', { permissao: EDITAR_MIDIA }, async ({ req, res, params, usuario, acesso }) => {
+    const atual = await midias.obter(params.id);
+    if (!atual) throw erro(404, 'Mídia não encontrada.');
+    exigirMidia(atual, usuario, acesso);
     const removida = await midias.remover(params.id);
     if (!removida) throw erro(404, 'Mídia não encontrada.');
     await arquivos.remover(removida.arquivoId);

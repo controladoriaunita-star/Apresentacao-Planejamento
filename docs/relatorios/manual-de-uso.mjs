@@ -11,6 +11,7 @@ cap('acesso', 'Começando', 'Acesso e perfis', `
   <div class="cartoes">
     <div class="cartao"><span class="papel">Dev</span><h4>Acesso total</h4><p>Vê as duas apresentações, cadastra conteúdo, gerencia usuários e acompanha as fontes de dados e o INCC.</p></div>
     <div class="cartao"><span class="papel">Planejamento</span><h4>Cadastra o conteúdo</h4><p>Cadastro de obras, TxC, fotos, novas telas, INCC manual e o botão "Atualizar dados".</p></div>
+    <div class="cartao"><span class="papel">Obra</span><h4>Equipe de obra</h4><p>Vê só a apresentação Obra das obras vinculadas e cadastra, edita e exclui as fotos do Acompanhamento Fotográfico delas, pela própria aba.</p></div>
     <div class="cartao"><span class="papel">Viewer</span><h4>Só visualiza</h4><p>Abre as apresentações Obra e Cliente, sem administração.</p></div>
   </div>
   ${telaAnotada('login', 'Tela de entrada', [
@@ -135,7 +136,7 @@ cap('planejamento', 'Planejamento', 'Tarefas do Planejamento', `
 `);
 
 cap('usuarios', 'Dev', 'Usuários', telaAnotada('admin-usuarios', 'Usuários', [
-  { n: 1, titulo: 'Novo usuário', texto: 'Nome, e-mail, papel (Dev, Planejamento ou Viewer) e senha inicial. Combine a senha por um canal seguro.' },
+  { n: 1, titulo: 'Novo usuário', texto: 'Nome, e-mail, papel (Dev, Planejamento, Segurança, Obra ou Viewer) e senha inicial. Combine a senha por um canal seguro.' },
   { n: 2, titulo: 'Lista', texto: 'Editar muda papel, desativa ou redefine a senha. Usuário desativado perde o acesso na hora.' },
 ]));
 

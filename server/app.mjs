@@ -72,7 +72,7 @@ export function criarApp(config, { fetchImpl } = {}) {
         if (!usuario) return enviarJson(req, res, 401, { erro: 'Faça login para continuar.' });
         if (!pode(usuario.papel, rota.permissao)) return enviarJson(req, res, 403, { erro: 'Seu perfil não tem permissão para esta ação.' });
       }
-      // v26: `acesso` = obras e apresentações liberadas para o usuário (só restringe o papel Viewer).
+      // v26: `acesso` = obras e apresentações liberadas para o usuário (restringe os papéis Viewer e Obra).
       await rota.tratador({ req, res, url, params, usuario, acesso: acessoDe(usuario), deps });
     } catch (e) {
       if (e instanceof ErroHttp) return enviarJson(req, res, e.status, { erro: e.message });

@@ -10,7 +10,7 @@ export class Roteador {
   /**
    * @param {string} metodo  GET | POST | PUT | DELETE
    * @param {string} caminho  ex.: "/api/midias/:id"
-   * @param {{permissao?: string|null}} opcoes  permissao null = rota pública; string = capacidade exigida
+   * @param {{permissao?: string|string[]|null}} opcoes  permissao null = rota pública; string = capacidade exigida; lista = basta uma delas
    * @param {(ctx: object) => Promise<void>} tratador
    */
   adicionar(metodo, caminho, opcoes, tratador) {

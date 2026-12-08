@@ -7,8 +7,11 @@
  *     (`chaveObra` do nome) — lista vazia = nenhuma obra;
  *   - `apresentacoes`: "ambas" (padrão), "obra" ou "cliente".
  *
- * A restrição só vale para o papel Viewer: Dev, Planejamento e Segurança veem tudo, mesmo que os campos
- * estejam gravados. Usuários criados antes da v26 não têm os campos e continuam vendo tudo.
+ * A restrição vale para os papéis Viewer e Obra: Dev, Planejamento e Segurança veem tudo, mesmo que os campos
+ * estejam gravados. Viewers criados antes da v26 não têm os campos e continuam vendo tudo.
+ *
+ * v41.2 — Papel Obra (equipe de obra): sempre só a apresentação Obra e só as obras da lista. Para ele `obras`
+ * null ou vazio = nenhuma obra (um usuário Obra sem obras vinculadas não vê nada, nunca tudo).
  *
  * Apresentação Cliente sozinha: as colunas "- Obra" das planilhas (previstos, comentários e metas internos)
  * não saem do servidor. A apresentação Obra usa também as colunas "- Cliente" (Painel de obras), então quem
@@ -47,9 +50,12 @@ export function normalizarAcesso({ obras, apresentacoes } = {}) {
  *   obra(chave) / visao(v)   testes
  */
 export function acessoDe(usuario) {
-  const viewer = usuario?.papel === 'viewer';
-  const lista = viewer && Array.isArray(usuario.obras) ? new Set(usuario.obras) : null;
-  const apresentacoes = viewer && Object.hasOwn(APRESENTACOES, usuario.apresentacoes ?? '') ? usuario.apresentacoes : 'ambas';
+  const papel = usuario?.papel;
+  const viewer = papel === 'viewer';
+  const lista = papel === 'obra' ? new Set(usuario.obras ?? [])
+    : viewer && Array.isArray(usuario.obras) ? new Set(usuario.obras) : null;
+  const apresentacoes = papel === 'obra' ? 'obra'
+    : viewer && Object.hasOwn(APRESENTACOES, usuario.apresentacoes ?? '') ? usuario.apresentacoes : 'ambas';
   const visoes = VISOES.filter((v) => apareceNa(apresentacoes, v));
   return {
     restrito: Boolean(lista) || apresentacoes !== 'ambas',

@@ -429,6 +429,65 @@ test('acesso por obra e apresentação: viewer restrito só recebe o que foi lib
   for (const t of telas) await planejamento('DELETE', `/api/telas/${t.id}`);
 });
 
+/**
+ * v41.2 — Papel Obra (equipe de obra): só a apresentação Obra das obras vinculadas e as fotos dessas obras
+ * (cadastra, edita e exclui qualquer foto delas). O servidor bloqueia o resto, não só o front.
+ */
+test('papel Obra: só as obras vinculadas e só as fotos delas', async () => {
+  const equipe = cliente(srv.base, srv.fetchExterno);
+  const criado = await cadastrar('Equipe Alpha', 'equipe@unita.com.br', 'obra', 'senha-forte-7', { obras: ['Residencial Alpha'] });
+  assert.equal(criado.status, 201, JSON.stringify(criado.dados));
+  assert.equal((await equipe('POST', '/api/auth/login', { email: 'equipe@unita.com.br', senha: 'senha-forte-7' })).status, 200);
+  assert.equal((await equipe('GET', '/api/auth/sessao')).dados.usuario.papel, 'obra');
+
+  // Dados: só a Alpha (com as colunas "- Obra", que a apresentação Obra usa).
+  let r = await equipe('GET', '/api/dados/resumo');
+  const infos = r.dados.abas['BD_Infos Gerais'];
+  const iNome = infos.colunas.indexOf('Nome da Obra');
+  assert.deepEqual([...new Set(infos.linhas.map((l) => l[iNome]))], ['Residencial Alpha']);
+  assert.ok(infos.colunas.includes('Previsto Original Acumulado - Obra'));
+
+  // Fotos: cadastra só nas obras dele; TxC não.
+  const arquivo = async (quem = equipe) => (await quem('POST', '/api/arquivos', PNG, { 'content-type': 'image/png' })).dados.id;
+  const foto = (obra, arquivoId) => ({ tipo: 'foto', obra, mes: '2026-03', grupo: 'Fachada', arquivoId });
+  r = await equipe('POST', '/api/midias', foto('Residencial Alpha', await arquivo()));
+  assert.equal(r.status, 201, JSON.stringify(r.dados));
+  const minha = r.dados;
+  assert.equal((await equipe('POST', '/api/midias', foto('Edifício Beta', await arquivo()))).status, 403, 'obra não vinculada');
+  assert.equal((await equipe('POST', '/api/midias', { ...foto('Residencial Alpha', await arquivo()), tipo: 'txc' })).status, 403, 'TxC não');
+
+  // Qualquer foto das obras dele (inclusive as do Planejamento): edita legenda e exclui; das outras obras, não.
+  const doPlan = (await planejamento('POST', '/api/midias', foto('Residencial Alpha', await arquivo(planejamento)))).dados;
+  const beta = (await planejamento('POST', '/api/midias', foto('Edifício Beta', await arquivo(planejamento)))).dados;
+  r = await equipe('PUT', `/api/midias/${doPlan.id}`, { comentario: 'Concretagem da laje' });
+  assert.deepEqual([r.status, r.dados.comentario], [200, 'Concretagem da laje']);
+  assert.equal((await equipe('PUT', `/api/midias/${doPlan.id}`, { obra: 'Edifício Beta' })).status, 403, 'não leva para obra não vinculada');
+  assert.equal((await equipe('PUT', `/api/midias/${doPlan.id}`, { tipo: 'txc' })).status, 403, 'não vira TxC');
+  assert.equal((await equipe('PUT', `/api/midias/${beta.id}`, { comentario: 'x' })).status, 403);
+  assert.equal((await equipe('DELETE', `/api/midias/${beta.id}`)).status, 403);
+  assert.equal((await equipe('DELETE', `/api/arquivos/${beta.arquivoId}`)).status, 403, 'arquivo de outro usuário');
+  assert.equal((await equipe('GET', `/api/arquivos/${beta.arquivoId}`)).status, 404);
+  assert.deepEqual((await equipe('GET', '/api/midias?tipo=foto')).dados.map((m) => m.id).sort(), [minha.id, doPlan.id].sort());
+  assert.equal((await equipe('DELETE', `/api/midias/${doPlan.id}`)).status, 200);
+  assert.equal((await equipe('DELETE', `/api/midias/${minha.id}`)).status, 200);
+
+  // Nada além das fotos: telas, cadastro, dados, INCC, comentários, usuários e Segurança (escrita).
+  for (const [metodo, caminho, corpo] of [
+    ['POST', '/api/telas', { titulo: 'x', blocos: [] }], ['PUT', '/api/obras/cadastro', { obra: 'Residencial Alpha' }],
+    ['POST', '/api/dados/atualizar', {}], ['PUT', '/api/incc/2026-09', { indice: 1 }],
+    ['GET', '/api/comentarios-telas'], ['GET', '/api/usuarios'], ['POST', '/api/seguranca/acidentes', {}],
+  ]) assert.equal((await equipe(metodo, caminho, corpo)).status, 403, `${metodo} ${caminho}`);
+  assert.equal((await viewer('POST', '/api/midias', foto('Residencial Alpha', 'x'))).status, 403, 'viewer segue sem editar');
+
+  // Sem obras vinculadas: não vê nenhuma (nunca todas).
+  r = await dev('PUT', `/api/usuarios/${criado.dados.id}`, { obras: null });
+  assert.equal(r.dados.obras, null);
+  assert.equal((await equipe('GET', '/api/dados/resumo')).dados.abas['BD_Infos Gerais'].linhas.length, 0);
+  assert.equal((await equipe('POST', '/api/midias', foto('Residencial Alpha', await arquivo()))).status, 403);
+
+  await planejamento('DELETE', `/api/midias/${beta.id}`);
+});
+
 test('INCC manual prevalece', async () => {
   const r = await planejamento('PUT', '/api/incc/2026-09', { indice: 1300.5 });
   assert.equal(r.status, 200);

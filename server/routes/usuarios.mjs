@@ -8,7 +8,7 @@ import { enviarJson, erro, lerJson } from '../http/respostas.mjs';
 import { normalizarAcesso } from '../../public/js/domain/acesso.js';
 import { papelValido } from '../../public/js/domain/permissoes.js';
 
-/** v26: obras e apresentações liberadas (só restringem o papel Viewer). Campo ausente fica como está. */
+/** v26: obras e apresentações liberadas (restringem os papéis Viewer e Obra). Campo ausente fica como está. */
 function acessoDoCorpo(corpo) {
   try {
     return normalizarAcesso(corpo);

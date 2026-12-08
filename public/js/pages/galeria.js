@@ -9,14 +9,17 @@
  * v29 — A imagem sempre aparece inteira no palco (ajustada ao espaço, sem cortes). Em tela cheia também dá para
  * ir à anterior/próxima (setas e ← →) sem fechar, e o botão "Zoom" (ou duplo clique) amplia para ver detalhes,
  * arrastando para mover. Ao fechar, o palco fica na última imagem vista.
+ *
+ * v41.2 — Quem edita o tipo (fotos: editarFotos, inclusive o papel Obra nas obras dele; TxC: editarConteudo)
+ * cadastra, edita e exclui a imagem pela própria aba, sem passar pela Administração.
  */
 import { api } from '../core/api.js';
 import { h, montar } from '../core/dom.js';
 import { fmtMes, fmtMesLongo } from '../core/formato.js';
 import { estado } from '../core/estado.js';
 import { TIPOS_MIDIA, midiasDaVisao } from '../domain/conteudo.js';
-import { pode } from '../domain/permissoes.js';
-import { alerta, badge, carregando, vazio } from '../ui/componentes.js';
+import { capacidadeMidia, pode } from '../domain/permissoes.js';
+import { alerta, badge, carregando, confirmar, toast, vazio } from '../ui/componentes.js';
 import { obraUnica } from '../ui/filtros.js';
 import { icone } from '../ui/icones.js';
 import { abrirFormMidia } from './admin-midias.js';
@@ -35,16 +38,17 @@ const listasEmCache = new Map();
  */
 export const mesExibido = (meses, referencia) => (meses.includes(referencia) ? referencia : meses.find((m) => m <= referencia) ?? meses[0]);
 
-export async function renderGaleria(alvo, ctx, tipo) {
+/** `foco`: id da imagem a mostrar ao abrir (a que acabou de ser editada). */
+export async function renderGaleria(alvo, ctx, tipo, foco = null) {
   const { base, filtro, visao } = ctx;
   const { obra, seletor } = obraUnica(base, () => renderGaleria(alvo, ctx, tipo), filtro);
   const def = TIPOS_MIDIA[tipo];
   if (!obra) return montar(alvo, vazio('Selecione uma obra no filtro'));
 
-  const podeEditar = pode(estado.usuario?.papel, 'editarConteudo');
+  const podeEditar = pode(estado.usuario?.papel, capacidadeMidia(tipo));
   const caminhoLista = `/midias?tipo=${tipo}&chaveObra=${encodeURIComponent(obra.chave)}`;
   const chaveCache = `${estado.usuario?.id}|${caminhoLista}`;
-  const recarregar = () => { listasEmCache.delete(chaveCache); renderGaleria(alvo, ctx, tipo); };
+  const recarregar = (focar) => { listasEmCache.delete(chaveCache); renderGaleria(alvo, ctx, tipo, focar); };
   const titulo = h('div', { class: 'titulo-pagina' },
     h('div', { class: 'galeria-titulo' },
       h('span', { class: 'galeria-titulo-icone' }, icone(ICONE_TIPO[tipo], { tamanho: 22 })),
@@ -78,8 +82,9 @@ export async function renderGaleria(alvo, ctx, tipo) {
       podeEditar ? 'Use "Cadastrar" para enviar as imagens desta obra, por mês.' : 'O Planejamento ainda não cadastrou imagens para esta obra.')));
   }
 
-  let mes = mesExibido(meses, filtro.referencia);
-  let grupo = null;
+  const focada = lista.find((m) => m.id === foco);
+  let mes = focada?.mes ?? mesExibido(meses, filtro.referencia);
+  let grupo = focada ? focada.grupo ?? 'Geral' : null;
   let indice = 0;
 
   const linhaTempo = h('div', { class: 'galeria-meses', role: 'tablist', 'aria-label': 'Meses com imagens' });
@@ -91,6 +96,7 @@ export async function renderGaleria(alvo, ctx, tipo) {
 
   const doMes = () => lista.filter((m) => m.mes === mes).sort((a, b) => a.ordem - b.ordem || String(a.grupo).localeCompare(String(b.grupo)));
   const itensAtuais = () => doMes().filter((m) => (m.grupo ?? 'Geral') === grupo);
+  if (focada) indice = Math.max(0, itensAtuais().findIndex((m) => m.id === foco));
 
   const ir = (novoIndice) => {
     const itens = itensAtuais();
@@ -142,12 +148,26 @@ export async function renderGaleria(alvo, ctx, tipo) {
       h('div', { class: 'galeria-comentario' },
         h('p', { class: 'sub' }, 'Comentário'),
         atual.comentario ? h('p', {}, atual.comentario) : h('p', { class: 'muted' }, 'Sem comentário para esta imagem.')),
+      podeEditar ? h('div', { class: 'row so-edicao' },
+        h('button', { class: 'btn ghost sm', type: 'button', onclick: () => abrirFormMidia(atual, () => recarregar(atual.id)) }, 'Editar'),
+        h('button', { class: 'btn ghost sm', type: 'button', onclick: () => excluir(atual) }, 'Excluir')) : null,
       h('p', { class: 'muted small galeria-dica' }, icone('direita', { tamanho: 14 }), 'Use as setas ← → do teclado para navegar.'));
 
     miniaturas.classList.toggle('oculto', itens.length < 2);
     montar(miniaturas, itens.map((m, i) => h('button', {
       type: 'button', 'aria-current': String(i === indice), 'aria-label': `Imagem ${i + 1}${m.grupo ? ` — ${m.grupo}` : ''}`, onclick: () => ir(i),
     }, h('img', { src: api.urlArquivo(m.arquivoId), alt: '', loading: 'lazy', fetchpriority: 'low', decoding: 'async' }))));
+  };
+
+  const excluir = async (m) => {
+    if (!(await confirmar('Excluir imagem?', `A imagem de ${obra.nome} (${fmtMes(m.mes)}) será apagada.`, { rotulo: 'Excluir', perigo: true }))) return;
+    try {
+      await api.del(`/midias/${m.id}`);
+      toast('success', 'Imagem excluída');
+      recarregar();
+    } catch (e) {
+      toast('error', 'Não foi possível excluir', e.message);
+    }
   };
 
   // Teclado: ← → navegam (só enquanto esta página estiver na tela e sem modal aberto).
