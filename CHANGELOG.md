@@ -4,8 +4,8 @@ Cada versão só é fechada com `npm run verificar` passando.
 
 | Ambiente | Versão |
 |---|---|
-| Produção | v36.4 (publicada em 25/11/2026) |
-| Dev (local) | v41.2 (em validação) |
+| Produção | v41.2 (publicada em 08/12/2026) |
+| Dev (local) | v41.2 |
 
 ## v41.2 — 08/12/2026 — Papel Obra (equipe de obra)
 
