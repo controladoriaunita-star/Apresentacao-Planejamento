@@ -6,6 +6,7 @@ import { api } from '../core/api.js';
 import { h, montar } from '../core/dom.js';
 import { fmtMes } from '../core/formato.js';
 import { estado } from '../core/estado.js';
+import { pode } from '../domain/permissoes.js';
 import { DESTINOS, TIPOS_MIDIA, destinoDaMidia } from '../domain/conteudo.js';
 import { abrirModal, alerta, botaoAcao, campo, carregando, confirmar, toast, vazio } from '../ui/componentes.js';
 import { seletorArquivos } from '../ui/seletor-arquivos.js';
@@ -26,6 +27,8 @@ export function abrirFormMidia(inicial, aoSalvar) {
   const comentario = h('textarea', { placeholder: 'Aparece abaixo da imagem na apresentação' }, inicial.comentario ?? '');
   const ordem = h('input', { type: 'number', value: inicial.ordem ?? 0, style: { maxWidth: '120px' } });
   const destino = seletorDestino(destinoDaMidia(inicial));
+  // v42: Obra e Coordenador/Gerente não escolhem a apresentação — a foto vai para Obra e Cliente (o servidor garante).
+  const escolheDestino = pode(estado.usuario?.papel, 'editarConteudo');
   const arquivos = seletorArquivos({
     imagens: true, multiplo: !editando,
     titulo: editando ? 'Arraste a nova imagem ou clique para trocar' : 'Arraste as imagens aqui ou clique para escolher',
@@ -35,7 +38,7 @@ export function abrirFormMidia(inicial, aoSalvar) {
   const salvar = async () => {
     montar(erro);
     try {
-      const comum = { tipo: inicial.tipo, obra: obra.value, mes: mes.value, grupo: grupo.value, comentario: comentario.value, ordem: Number(ordem.value), destino: destino.valor() };
+      const comum = { tipo: inicial.tipo, obra: obra.value, mes: mes.value, grupo: grupo.value, comentario: comentario.value, ordem: Number(ordem.value), ...(escolheDestino ? { destino: destino.valor() } : {}) };
       const selecionados = arquivos.arquivos();
       if (editando) {
         const arquivoId = selecionados[0] ? (await api.enviarArquivo(selecionados[0])).id : inicial.arquivoId;
@@ -65,7 +68,7 @@ export function abrirFormMidia(inicial, aoSalvar) {
         campo('Mês', mes),
         campo(def.grupo, grupo, inicial.tipo === 'txc' ? 'Separa as imagens por torre na apresentação' : 'Separa as fotos por local'),
         campo('Ordem', ordem),
-        destino.elemento),
+        escolheDestino ? destino.elemento : null),
       campo('Comentário', comentario),
       h('div', { class: 'field' }, h('span', {}, editando ? 'Trocar imagem' : 'Imagens'), arquivos.elemento)),
     acoes: [

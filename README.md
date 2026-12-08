@@ -24,6 +24,7 @@ No primeiro acesso o app pede para criar o usuário **Dev**; ele cadastra os dem
 | Dev | tudo, inclusive usuários e diagnóstico das fontes |
 | Planejamento | cadastrar fotos, TxC, novas telas, cadastro de obras, acidentes; atualizar dados; cadastrar usuários de qualquer papel menos Dev (v41.3) |
 | Segurança | só Administração → Segurança do Trabalho (acidentes) e o Dashboard Segurança |
+| Coordenador/Gerente | apresentações Obra e Cliente das obras vinculadas a ele (sem Exportar PDF); fotos dessas obras; cadastra os usuários de papel Obra dessas obras (v42) |
 | Obra | equipe de obra: só a apresentação Obra das obras vinculadas a ela; cadastra, edita e exclui as fotos do Acompanhamento Fotográfico dessas obras (v41.2) |
 | Viewer | só visualizar as apresentações |
 

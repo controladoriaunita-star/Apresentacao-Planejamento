@@ -84,6 +84,7 @@ test('papel Obra: só a apresentação Obra das obras vinculadas e as fotos dela
   await page.getByRole('button', { name: /Cadastrar fotos/ }).click();
   const form = page.getByRole('dialog');
   await expect(form.getByRole('combobox', { name: /^Obra/ }).locator('option')).toHaveText(['Residencial Alpha']);
+  await expect(form.getByRole('combobox', { name: /^Apresentação/ })).toHaveCount(0); // v42: sempre Obra e Cliente
   await form.getByLabel('Local').fill('Equipe E2E');
   await form.locator('input[type=file]').setInputFiles(path.join(__dirname, '..', 'fixtures', 'imagens', 'foto.bmp'));
   await expect(form.locator('.arquivos-escolhidos .arquivo-nome b')).toHaveText(['foto.png'], { timeout: 30000 });
@@ -128,10 +129,59 @@ test('Planejamento cadastra usuários, menos Dev', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Novo usuário' }).click();
   modal = page.getByRole('dialog');
-  await expect(modal.getByLabel('Papel').locator('option')).toHaveText(['Planejamento', 'Segurança', 'Obra', 'Viewer']);
+  await expect(modal.getByLabel('Papel').locator('option')).toHaveText(['Planejamento', 'Segurança', 'Coordenador/Gerente', 'Obra', 'Viewer']);
   await modal.getByLabel('Nome').fill('Cliente E2E');
   await modal.getByLabel('E-mail').fill('cliente@e2e.test');
   await modal.getByLabel('Senha inicial').fill('senha-e2e-111');
   await modal.getByRole('button', { name: 'Salvar' }).click();
   await expect(page.getByRole('row', { name: /Cliente E2E/ })).toContainText('Viewer');
+});
+
+/**
+ * v42: Coordenador/Gerente — Dev vincula a obra; ele vê Obra e Cliente (sem Exportar PDF) e, em Administração →
+ * Usuários, só os usuários Obra das obras dele, cadastrando novos só com o papel Obra e só nas obras dele.
+ */
+const COORDENADOR = { nome: 'Coordenador E2E', email: 'coordenador@e2e.test', senha: 'senha-e2e-753' };
+
+test('Coordenador/Gerente cadastra a equipe só nas obras dele', async ({ page }) => {
+  await entrar(page, DEV);
+  await page.goto('/#/admin/usuarios');
+  await page.getByRole('button', { name: 'Novo usuário' }).click();
+  let modal = page.getByRole('dialog');
+  await modal.getByLabel('Nome').fill(COORDENADOR.nome);
+  await modal.getByLabel('E-mail').fill(COORDENADOR.email);
+  await modal.getByLabel('Papel').selectOption('coordenador');
+  const acesso = modal.getByRole('group', { name: 'Obras do coordenador/gerente' });
+  await expect(acesso).toBeVisible();
+  await expect(acesso.getByRole('combobox', { name: 'Apresentação' })).toBeHidden(); // sempre Obra e Cliente
+  await expect(acesso.getByLabel('Todas as obras')).toBeHidden();
+  await modal.getByRole('group', { name: 'Obras liberadas' }).getByRole('checkbox', { name: 'Residencial Alpha' }).check();
+  await modal.getByLabel('Senha inicial').fill(COORDENADOR.senha);
+  await modal.getByRole('button', { name: 'Salvar' }).click();
+  await expect(page.getByRole('row', { name: /Coordenador E2E/ })).toContainText('1 obra · Obra e Cliente');
+
+  await page.getByRole('button', { name: 'Sair' }).click();
+  await entrar(page, COORDENADOR);
+  await expect(page.getByRole('group', { name: 'Apresentação' })).toHaveCount(1); // Obra e Cliente
+  await page.goto('/#/cliente/inicio');
+  await expect(page.getByRole('heading', { name: 'Residencial Alpha' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Exportar PDF/ })).toHaveCount(0);
+
+  await page.goto('/#/admin/usuarios');
+  await expect(page.getByRole('heading', { name: 'Usuários' })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Equipe E2E/ })).toBeVisible(); // papel Obra da Alpha (teste anterior)
+  await expect(page.getByRole('row', { name: /Restrito E2E/ })).toHaveCount(0); // Viewer
+  await expect(page.getByRole('row', { name: new RegExp(DEV.email) })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Novo usuário' }).click();
+  modal = page.getByRole('dialog');
+  await expect(modal.getByLabel('Papel').locator('option')).toHaveText(['Obra']);
+  const obras = modal.getByRole('group', { name: 'Obras liberadas' });
+  await expect(obras.getByRole('checkbox', { name: 'Edifício Beta' })).toHaveCount(0);
+  await modal.getByLabel('Nome').fill('Equipe Coord E2E');
+  await modal.getByLabel('E-mail').fill('equipe-coord@e2e.test');
+  await obras.getByRole('checkbox', { name: 'Residencial Alpha' }).check();
+  await modal.getByLabel('Senha inicial').fill('senha-e2e-222');
+  await modal.getByRole('button', { name: 'Salvar' }).click();
+  await expect(page.getByRole('row', { name: /Equipe Coord E2E/ })).toContainText('1 obra · Somente Obra');
 });

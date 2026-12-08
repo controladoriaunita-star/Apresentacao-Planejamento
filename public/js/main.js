@@ -73,7 +73,7 @@ const SECOES_ADMIN = [
   // Nova IAT / Nova IST (rota #/admin/seguranca-iat/<id|nova>), também dentro de Segurança do Trabalho.
   { id: 'seguranca-iat', nome: 'IAT', render: renderInformativoIat, capacidade: 'editarSeguranca', dentroDe: 'seguranca' },
   { id: 'seguranca-ist', nome: 'IST', render: renderInformativoIst, capacidade: 'editarSeguranca', dentroDe: 'seguranca' },
-  { id: 'usuarios', nome: 'Usuários', render: renderAdminUsuarios, capacidade: 'gerenciarUsuarios' }, // v41.3: Dev e Planejamento
+  { id: 'usuarios', nome: 'Usuários', render: renderAdminUsuarios, capacidade: 'gerenciarUsuarios' }, // v41.3: Dev e Planejamento; v42: Coordenador/Gerente (só Obra)
   { id: 'fontes', nome: 'Fontes e INCC', render: renderAdminFontes, capacidade: 'editarConteudo' },
 ];
 

@@ -109,9 +109,15 @@ export function registrarConteudo(rotas, { arquivos, midias, telas, iat, ist, co
     if (!acesso.obra(midia.chaveObra)) throw erro(403, 'Esta obra não está vinculada ao seu usuário.');
   }
   const EDITAR_MIDIA = ['editarFotos', 'editarConteudo'];
+  /**
+   * v42 — Quem só edita fotos (papéis Obra e Coordenador/Gerente) não escolhe a apresentação: a foto que ele cadastra
+   * vai para Obra e Cliente, e ao editar o destino continua o que estava (o Planejamento decide).
+   */
+  const destinoFixo = (usuario) => !pode(usuario.papel, 'editarConteudo');
 
   rotas.adicionar('POST', '/api/midias', { permissao: EDITAR_MIDIA }, async ({ req, res, usuario, acesso }) => {
-    const dados = validar(normalizarMidia, await lerJson(req));
+    const corpo = await lerJson(req);
+    const dados = validar(normalizarMidia, destinoFixo(usuario) ? { ...corpo, destino: 'ambas' } : corpo);
     exigirMidia(dados, usuario, acesso);
     enviarJson(req, res, 201, await midias.inserir({ ...dados, criadoPor: usuario.email }));
   });
@@ -120,7 +126,9 @@ export function registrarConteudo(rotas, { arquivos, midias, telas, iat, ist, co
     const atual = await midias.obter(params.id);
     if (!atual) throw erro(404, 'Mídia não encontrada.');
     exigirMidia(atual, usuario, acesso);
-    const dados = validar(normalizarMidia, { ...atual, ...(await lerJson(req)) });
+    const corpo = await lerJson(req);
+    if (destinoFixo(usuario)) delete corpo.destino; // o destino gravado prevalece sobre visivelCliente
+    const dados = validar(normalizarMidia, { ...atual, ...corpo });
     exigirMidia(dados, usuario, acesso); // nem virar TxC nem ir para uma obra não vinculada
     const atualizada = await midias.atualizar(params.id, { ...dados, atualizadoPor: usuario.email });
     if (dados.arquivoId !== atual.arquivoId) await arquivos.remover(atual.arquivoId); // imagem substituída
