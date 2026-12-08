@@ -5,7 +5,30 @@ Cada versão só é fechada com `npm run verificar` passando.
 | Ambiente | Versão |
 |---|---|
 | Produção | v41.3 (publicada em 08/12/2026) |
-| Dev (local) | v41.3 |
+| Dev (local) | v42 (em validação) |
+
+## v42 — 08/12/2026 — Papel Coordenador/Gerente
+
+> **Antes de publicar:** rodar `supabase/migrations/010_papel_coordenador.sql` no SQL Editor do Supabase (aceita o
+> papel `coordenador` em `perfis`; idempotente). Sem ela, criar ou mudar um usuário para Coordenador/Gerente dá erro
+> no banco.
+
+- Novo papel **Coordenador/Gerente** (Administração → Usuários), vinculado a obras como o papel Obra (nenhuma obra
+  marcada = não vê nenhuma). Vê as apresentações **Obra e Cliente** só dessas obras, sem Exportar PDF; cadastra,
+  edita e exclui as fotos do Acompanhamento Fotográfico delas; a Segurança do Trabalho fica só leitura.
+- **Fotos da equipe nas duas apresentações**: as fotos cadastradas pelos papéis **Coordenador/Gerente e Obra** vão
+  sempre para **Obra e Cliente** — o campo "Apresentação" não aparece para eles e o servidor grava `ambas` (ao editar,
+  o destino continua o que estava; só Dev e Planejamento escolhem a apresentação da imagem).
+- **Cadastra a própria equipe**: em Administração → Usuários vê só os usuários de papel **Obra** com alguma obra dele
+  e cria, edita, desativa e reenvia o acesso só de usuários Obra, vinculando só as obras dele.
+- **Usuário compartilhado** (obras de mais de um responsável): cada coordenador adiciona ou retira só as obras dele; as
+  outras continuam gravadas (o servidor junta). Excluir ou desativar só quem não tem obra de outro responsável (para
+  esses, o Planejamento). Ninguém mexe no próprio usuário.
+- Regras em `public/js/domain/permissoes.js` (`coordenador`, `podeGerenciarPapel`) e `public/js/domain/acesso.js`
+  (`obrasGeridas`, `podeGerenciarUsuario`, `podeRemoverUsuario`, `obrasAoSalvar`). O **servidor bloqueia** (403):
+  outro papel, obra de fora (ou "todas as obras"), usuário sem obra dele e excluir/desativar compartilhado; 400 ao
+  criar sem nenhuma obra.
+- Testes: `permissoes.test.mjs`, `contrato.mjs` (local e Supabase) e e2e `04-acesso-por-obra`.
 
 ## v41.3 — 08/12/2026 — Planejamento cadastra usuários
 

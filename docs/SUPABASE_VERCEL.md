@@ -18,6 +18,8 @@ limite de 4,5 MB por requisição da Vercel.
 2. **SQL Editor** → cole e rode, em ordem, os arquivos de `supabase/migrations/` (`001_apresentacao.sql`,
    `002_destino_telas_midias.sql`, `003_seguranca_trabalho.sql`, `004_papel_seguranca.sql`,
    `005_acesso_por_obra.sql`…). Podem rodar de novo sem problema.
+   - **Projeto já existente (v42):** rode o `010_papel_coordenador.sql` (aceita o papel `coordenador` em `perfis`)
+     **antes** de publicar: sem ele, criar ou mudar um usuário para Coordenador/Gerente dá erro no banco.
    - **Projeto já existente (v41.2):** rode o `009_papel_obra.sql` (aceita o papel `obra` em `perfis`) **antes** de
      publicar: sem ele, criar ou mudar um usuário para o papel Obra dá erro no banco.
    - **Projeto já existente (v26):** rode só o `005_acesso_por_obra.sql` (colunas `obras` e `apresentacoes` em
@@ -96,7 +98,8 @@ migrado ficam duplicados por e-mail — o script pula e-mails que já existem.
 - **Dentro do Portal Unità (iframe)**: o login é separado do da aba aberta direto no app (cookie particionado por
   site). O convite e o "esqueci minha senha" abrem numa aba própria; depois a pessoa entra no portal com e-mail e
   senha. Safari bloqueia cookies dentro de iframes de outro site: lá, abrir o app numa aba.
-- **Papéis**: Dev (tudo, inclusive usuários), Planejamento (conteúdo e usuários, menos Dev — v41.3), Segurança (só Segurança do Trabalho), Obra
+- **Papéis**: Dev (tudo, inclusive usuários), Planejamento (conteúdo e usuários, menos Dev — v41.3), Segurança (só Segurança do Trabalho),
+  Coordenador/Gerente (Obra e Cliente, fotos e usuários Obra das obras vinculadas — v42), Obra
   (equipe de obra: apresentação Obra e fotos das obras vinculadas — v41.2) e Viewer (só vê). Mudar papel ou desativar
   vale na hora.
 

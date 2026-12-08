@@ -7,6 +7,9 @@
  * ambas) a pessoa vê — regras em domain/acesso.js, aplicadas pelo servidor.
  * v41.2: para o papel Obra, só as obras vinculadas (sempre a lista marcada; nenhuma = não vê nenhuma obra) —
  * a apresentação é sempre a Obra.
+ * v42: Coordenador/Gerente — para ele, a lista e a escolha do papel trazem só usuários Obra com alguma obra dele, e a lista
+ * de obras só as dele (as de outros responsáveis ficam gravadas, fora da lista). Excluir/desativar só quem não tem obra
+ * de outro responsável. Para o papel Coordenador/Gerente, só a lista de obras (vê Obra e Cliente).
  * v35: tipo de login — conta Microsoft (padrão, Office 365) ou senha do app (quem não tem conta no 365, ex.: clientes).
  * Com o login Microsoft ativo, quem é "Microsoft" não tem senha nem convite no app.
  */
@@ -14,7 +17,7 @@ import { api } from '../core/api.js';
 import { h, montar } from '../core/dom.js';
 import { fmtDataHora } from '../core/formato.js';
 import { estado } from '../core/estado.js';
-import { APRESENTACOES } from '../domain/acesso.js';
+import { APRESENTACOES, dividirObras, obrasGeridas, podeGerenciarUsuario, podeRemoverUsuario } from '../domain/acesso.js';
 import { PAPEIS, podeGerenciarPapel } from '../domain/permissoes.js';
 import { abrirModal, alerta, badge, botaoAcao, campo, carregando, confirmar, toast } from '../ui/componentes.js';
 
@@ -43,7 +46,7 @@ export async function renderAdminUsuarios(alvo) {
           h('td', { class: 'muted' }, fmtDataHora(u.ultimoAcesso)),
           h('td', { class: 'acoes' },
             gerenciavel(u) ? h('button', { class: 'btn ghost sm', type: 'button', onclick: () => abrirForm(u, desenhar) }, 'Editar') : null,
-            u.id !== estado.usuario.id && gerenciavel(u) ? h('button', { class: 'btn ghost sm', type: 'button', onclick: async () => {
+            u.id !== estado.usuario.id && podeRemoverUsuario(estado.usuario, u) ? h('button', { class: 'btn ghost sm', type: 'button', onclick: async () => {
               if (!(await confirmar('Excluir usuário?', `${u.nome} perderá o acesso.`, { rotulo: 'Excluir', perigo: true }))) return;
               await api.del(`/usuarios/${u.id}`);
               toast('success', 'Usuário excluído');
@@ -53,7 +56,9 @@ export async function renderAdminUsuarios(alvo) {
   await desenhar();
 }
 
-const gerenciavel = (u) => podeGerenciarPapel(estado.usuario.papel, u.papel);
+const gerenciavel = (u) => podeGerenciarUsuario(estado.usuario, u);
+/** Papéis com só a lista de obras (nenhuma marcada = não vê nenhuma obra, nunca "Todas"). */
+const SO_LISTA = ['obra', 'coordenador'];
 
 function situacao(u) {
   if (!u.ativo) return badge('Inativo', 'neutral');
@@ -65,10 +70,11 @@ const TIPOS_LOGIN = { microsoft: 'Conta Microsoft', senha: 'Senha do app' };
 const tipoLogin = (u) => (u.login === 'senha' ? 'senha' : 'microsoft');
 const usaMicrosoft = (tipo) => estado.microsoft && tipo === 'microsoft';
 
-/** "Todas as obras · Obra e Cliente", "2 obras · Somente Cliente"… (só Viewer e Obra são restritos). */
+/** "Todas as obras · Obra e Cliente", "2 obras · Somente Cliente"… (só Viewer, Obra e Coordenador/Gerente são restritos). */
 function resumoAcesso(u) {
   const contar = (n) => (n === 1 ? '1 obra' : n ? `${n} obras` : 'Nenhuma obra');
   if (u.papel === 'obra') return `${contar(u.obras?.length ?? 0)} · ${APRESENTACOES.obra}`;
+  if (u.papel === 'coordenador') return `${contar(u.obras?.length ?? 0)} · ${APRESENTACOES.ambas}`;
   if (u.papel !== 'viewer') return h('span', { class: 'muted' }, 'Tudo');
   const obras = Array.isArray(u.obras) ? contar(u.obras.length) : 'Todas as obras';
   return `${obras} · ${APRESENTACOES[u.apresentacoes] ?? APRESENTACOES.ambas}`;
@@ -79,8 +85,10 @@ function resumoAcesso(u) {
  * por cliente com uma caixa que marca/desmarca o cliente inteiro.
  */
 function seletorAcesso(inicial) {
-  const obras = estado.base('obra')?.obras ?? [];
-  const marcadas = new Set(Array.isArray(inicial.obras) ? inicial.obras : []);
+  const geridas = obrasGeridas(estado.usuario); // Coordenador/Gerente: só as obras dele
+  const obras = (estado.base('obra')?.obras ?? []).filter((o) => !geridas || geridas.has(o.chave));
+  const { minhas, outras } = dividirObras(estado.usuario, inicial);
+  const marcadas = new Set(minhas);
   const conhecidas = new Set(obras.map((o) => o.chave));
   const apresentacoes = h('select', { 'aria-label': 'Apresentação' }, Object.entries(APRESENTACOES).map(([k, nome]) => h('option', { value: k, selected: k === (inicial.apresentacoes ?? 'ambas') }, nome)));
   const nomeRadio = `obras-${Math.random().toString(36).slice(2)}`;
@@ -109,7 +117,7 @@ function seletorAcesso(inicial) {
         o.nome))));
   }));
   let papel = 'viewer';
-  const soMarcadas = () => papel === 'obra' || selecionadas.checked; // o papel Obra nunca tem "Todas as obras"
+  const soMarcadas = () => SO_LISTA.includes(papel) || selecionadas.checked; // Obra e Coordenador nunca têm "Todas as obras"
   const atualizar = () => {
     lista.hidden = !soMarcadas();
     contagem.textContent = soMarcadas() ? `${[...marcadas].filter((c) => conhecidas.has(c)).length} de ${obras.length} obras marcadas — nenhuma marcada = não vê nenhuma obra.` : 'Inclui as obras que entrarem depois na planilha.';
@@ -121,21 +129,25 @@ function seletorAcesso(inicial) {
   const escolha = h('div', { class: 'row' },
     h('label', { class: 'check' }, todas, 'Todas as obras'),
     h('label', { class: 'check' }, selecionadas, 'Somente as obras selecionadas'));
-  const elemento = h('fieldset', { class: 'acesso-usuario stack' }, legenda, campoApresentacao, escolha, contagem, lista);
+  const deOutros = outras.length ? h('small', { class: 'muted' }, `Também vinculado a ${outras.length === 1 ? '1 obra' : `${outras.length} obras`} de outro responsável (continua como está).`) : null;
+  const elemento = h('fieldset', { class: 'acesso-usuario stack' }, legenda, campoApresentacao, escolha, contagem, lista, deOutros);
   return {
     elemento,
-    /** Só Viewer e Obra têm acesso por obra; para o Obra, só a lista (apresentação Obra e nada de "Todas"). */
+    /**
+     * Viewer, Obra e Coordenador/Gerente têm acesso por obra; Obra e Coordenador, só a lista (Obra: apresentação Obra;
+     * Coordenador: Obra e Cliente) e nada de "Todas".
+     */
     mostrarPara(novo) {
       papel = novo;
-      elemento.hidden = papel !== 'viewer' && papel !== 'obra';
-      legenda.textContent = papel === 'obra' ? 'Obras da equipe' : 'Acesso do Viewer';
+      elemento.hidden = papel !== 'viewer' && !SO_LISTA.includes(papel);
+      legenda.textContent = { obra: 'Obras da equipe', coordenador: 'Obras do coordenador/gerente' }[papel] ?? 'Acesso do Viewer';
       elemento.setAttribute('aria-label', legenda.textContent);
-      campoApresentacao.hidden = escolha.hidden = papel === 'obra';
+      campoApresentacao.hidden = escolha.hidden = SO_LISTA.includes(papel);
       atualizar();
     },
     // Obras marcadas que sumiram da planilha continuam gravadas (voltam a valer se a obra reaparecer).
-    valor: () => (papel === 'obra'
-      ? { obras: [...marcadas], apresentacoes: 'obra' }
+    valor: () => (SO_LISTA.includes(papel)
+      ? { obras: [...marcadas], apresentacoes: papel === 'obra' ? 'obra' : 'ambas' }
       : { obras: selecionadas.checked ? [...marcadas] : null, apresentacoes: apresentacoes.value }),
   };
 }
@@ -148,7 +160,8 @@ function abrirForm(inicial, aoSalvar) {
   const papel = h('select', {}, Object.entries(PAPEIS).filter(([k]) => podeGerenciarPapel(estado.usuario.papel, k))
     .map(([k, p]) => h('option', { value: k, selected: k === (inicial.papel ?? 'viewer') }, p.nome)));
   const senha = h('input', { type: 'password', autocomplete: 'new-password', placeholder: editando ? 'Deixe vazio para manter' : 'Mínimo de 8 caracteres' });
-  const ativo = h('input', { type: 'checkbox', checked: inicial.ativo !== false });
+  // v42: o Coordenador/Gerente não desativa quem também tem obras de outro responsável (o servidor também bloqueia).
+  const ativo = h('input', { type: 'checkbox', checked: inicial.ativo !== false, disabled: editando && inicial.ativo !== false && !podeRemoverUsuario(estado.usuario, inicial) });
   const tipoInicial = tipoLogin(inicial);
   const login = h('select', {}, Object.entries(TIPOS_LOGIN).map(([k, rotulo]) => h('option', { value: k, selected: k === tipoInicial }, k === 'microsoft' ? `${rotulo} (Office 365)` : `${rotulo} (sem conta 365)`)));
   const acessoPorObra = seletorAcesso(inicial);
@@ -188,7 +201,7 @@ function abrirForm(inicial, aoSalvar) {
       botaoAcao('Salvar', async () => {
         montar(erro);
         try {
-          const liberado = ['viewer', 'obra'].includes(papel.value) ? acessoPorObra.valor() : {}; // os outros papéis veem tudo
+          const liberado = ['viewer', ...SO_LISTA].includes(papel.value) ? acessoPorObra.valor() : {}; // os outros papéis veem tudo
           const comSenha = !usaMicrosoft(login.value);
           const tipo = login.value !== tipoInicial ? { login: login.value } : {}; // só envia se mudou
           if (editando) await api.put(`/usuarios/${inicial.id}`, { nome: nome.value, papel: papel.value, ativo: ativo.checked, ...liberado, ...tipo, ...(comSenha && senha.value ? { senha: senha.value } : {}) });

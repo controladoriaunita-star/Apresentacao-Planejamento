@@ -450,8 +450,8 @@ test('papel Obra: só as obras vinculadas e só as fotos delas', async () => {
   // Fotos: cadastra só nas obras dele; TxC não.
   const arquivo = async (quem = equipe) => (await quem('POST', '/api/arquivos', PNG, { 'content-type': 'image/png' })).dados.id;
   const foto = (obra, arquivoId) => ({ tipo: 'foto', obra, mes: '2026-03', grupo: 'Fachada', arquivoId });
-  r = await equipe('POST', '/api/midias', foto('Residencial Alpha', await arquivo()));
-  assert.equal(r.status, 201, JSON.stringify(r.dados));
+  r = await equipe('POST', '/api/midias', { ...foto('Residencial Alpha', await arquivo()), destino: 'obra' });
+  assert.deepEqual([r.status, r.dados.destino], [201, 'ambas'], 'v42: foto da equipe vai para Obra e Cliente');
   const minha = r.dados;
   assert.equal((await equipe('POST', '/api/midias', foto('Edifício Beta', await arquivo()))).status, 403, 'obra não vinculada');
   assert.equal((await equipe('POST', '/api/midias', { ...foto('Residencial Alpha', await arquivo()), tipo: 'txc' })).status, 403, 'TxC não');
@@ -521,6 +521,78 @@ test('Planejamento gerencia usuários, menos os de papel Dev', async () => {
   assert.equal((await planejamento('PUT', '/api/layouts/abas', { ordem: [] })).status, 403, 'layout continua só do Dev');
 
   for (const u of [novo, equipe]) assert.equal((await planejamento('DELETE', `/api/usuarios/${u.id}`)).status, 200);
+});
+
+/**
+ * v42 — Coordenador/Gerente: Obra e Cliente das obras vinculadas, fotos delas e usuários de papel Obra só dessas obras.
+ * Usuário Obra compartilhado com outro responsável: cada um mexe só nas próprias obras; excluir/desativar, não.
+ */
+test('Coordenador/Gerente: obras vinculadas, fotos e usuários Obra só das obras dele', async () => {
+  const coord = cliente(srv.base, srv.fetchExterno);
+  const criado = await cadastrar('Coord Alpha', 'coord@unita.com.br', 'coordenador', 'senha-forte-9', { obras: ['Residencial Alpha'] });
+  assert.deepEqual([criado.status, criado.dados.obras], [201, ['residencial alpha']], JSON.stringify(criado.dados));
+  assert.equal((await coord('POST', '/api/auth/login', { email: 'coord@unita.com.br', senha: 'senha-forte-9' })).status, 200);
+
+  // Dados: só a Alpha, com as colunas "- Obra" (vê também a apresentação Cliente).
+  const infos = (await coord('GET', '/api/dados/resumo')).dados.abas['BD_Infos Gerais'];
+  const iNome = infos.colunas.indexOf('Nome da Obra');
+  assert.deepEqual([...new Set(infos.linhas.map((l) => l[iNome]))], ['Residencial Alpha']);
+  assert.ok(infos.colunas.includes('Previsto Original Acumulado - Obra'));
+
+  // Fotos só das obras dele.
+  const arquivo = async () => (await coord('POST', '/api/arquivos', PNG, { 'content-type': 'image/png' })).dados.id;
+  const foto = (obra, arquivoId) => ({ tipo: 'foto', obra, mes: '2026-03', grupo: 'Fachada', arquivoId });
+  let r = await coord('POST', '/api/midias', { ...foto('Residencial Alpha', await arquivo()), destino: 'obra' });
+  assert.deepEqual([r.status, r.dados.destino], [201, 'ambas'], 'foto da equipe vai para Obra e Cliente');
+  assert.equal((await coord('PUT', `/api/midias/${r.dados.id}`, { destino: 'obra', comentario: 'x' })).dados.destino, 'ambas', 'não troca a apresentação');
+  const doPlan = (await planejamento('PUT', `/api/midias/${r.dados.id}`, { destino: 'obra' })).dados;
+  assert.equal((await coord('PUT', `/api/midias/${doPlan.id}`, { comentario: 'y', destino: 'ambas' })).dados.destino, 'obra', 'o destino do Planejamento continua');
+  assert.equal((await coord('POST', '/api/midias', foto('Edifício Beta', await arquivo()))).status, 403, 'obra não vinculada');
+  assert.equal((await coord('DELETE', `/api/midias/${r.dados.id}`)).status, 200);
+
+  // Usuários: só papel Obra e só nas obras dele.
+  const comSenha = (corpo) => (store === 'local' ? { ...corpo, senha: 'senha-forte-8' } : corpo); // Supabase: convite
+  const equipe = (nome, email, obras) => ({ nome, email, papel: 'obra', obras });
+  r = await coord('POST', '/api/usuarios', comSenha(equipe('Equipe Coord', 'equipe-coord@unita.com.br', ['Residencial Alpha'])));
+  assert.deepEqual([r.status, r.dados.obras], [201, ['residencial alpha']], JSON.stringify(r.dados));
+  const minha = r.dados;
+  assert.equal((await coord('POST', '/api/usuarios', comSenha(equipe('X', 'x1@unita.com.br', ['Edifício Beta'])))).status, 403, 'obra de outro');
+  assert.equal((await coord('POST', '/api/usuarios', comSenha(equipe('X', 'x2@unita.com.br', null)))).status, 403, 'nunca todas as obras');
+  assert.equal((await coord('POST', '/api/usuarios', comSenha(equipe('X', 'x3@unita.com.br', [])))).status, 400, 'ao menos uma obra');
+  assert.equal((await coord('POST', '/api/usuarios', comSenha(equipe('X', 'x4@unita.com.br')))).status, 400, 'sem obras');
+  for (const papel of ['viewer', 'coordenador', 'planejamento', 'dev']) {
+    assert.equal((await coord('POST', '/api/usuarios', comSenha({ nome: 'X', email: `x-${papel}@unita.com.br`, papel, obras: ['Residencial Alpha'] }))).status, 403, papel);
+  }
+
+  // Compartilhado (Alpha e Beta) e de fora (só Beta), criados pelo Planejamento.
+  const compartilhado = (await planejamento('POST', '/api/usuarios', comSenha(equipe('Equipe AB', 'equipe-ab@unita.com.br', ['Residencial Alpha', 'Edifício Beta'])))).dados;
+  const deFora = (await planejamento('POST', '/api/usuarios', comSenha(equipe('Equipe B', 'equipe-b@unita.com.br', ['Edifício Beta'])))).dados;
+  const lista = (await coord('GET', '/api/usuarios')).dados;
+  assert.deepEqual(lista.map((u) => u.email).sort(), ['equipe-ab@unita.com.br', 'equipe-coord@unita.com.br'], 'só usuários Obra com obra dele');
+
+  assert.equal((await coord('PUT', `/api/usuarios/${deFora.id}`, { nome: 'x' })).status, 403, 'usuário de fora');
+  assert.equal((await coord('DELETE', `/api/usuarios/${deFora.id}`)).status, 403);
+  assert.equal((await coord('POST', `/api/usuarios/${deFora.id}/acesso`)).status, 403);
+  assert.equal((await coord('PUT', `/api/usuarios/${minha.id}`, { papel: 'viewer' })).status, 403, 'não troca o papel');
+  assert.equal((await coord('PUT', `/api/usuarios/${minha.id}`, { obras: ['Edifício Beta'] })).status, 403, 'não vincula obra de outro');
+  assert.equal((await coord('PUT', `/api/usuarios/${criado.dados.id}`, { obras: ['Edifício Beta'] })).status, 403, 'não mexe em si mesmo');
+  r = await coord('PUT', `/api/usuarios/${compartilhado.id}`, { nome: 'Equipe AB2', obras: [] });
+  assert.deepEqual([r.status, r.dados.nome, r.dados.obras], [200, 'Equipe AB2', ['edificio beta']], 'retira só a obra dele');
+  assert.equal((await coord('PUT', `/api/usuarios/${compartilhado.id}`, { nome: 'x' })).status, 403, 'sem obra dele, sai da lista dele');
+  await planejamento('PUT', `/api/usuarios/${compartilhado.id}`, { obras: ['Residencial Alpha', 'Edifício Beta'] });
+  assert.equal((await coord('PUT', `/api/usuarios/${compartilhado.id}`, { ativo: false })).status, 403, 'não desativa compartilhado');
+  assert.equal((await coord('DELETE', `/api/usuarios/${compartilhado.id}`)).status, 403, 'não exclui compartilhado');
+  assert.equal((await coord('PUT', `/api/usuarios/${minha.id}`, { ativo: false })).dados.ativo, false, 'desativa o que é só dele');
+  assert.equal((await coord('DELETE', `/api/usuarios/${minha.id}`)).status, 200);
+
+  // Nada de conteúdo, PDF, administração ou Segurança (escrita).
+  for (const [metodo, caminho, corpo] of [
+    ['POST', '/api/telas', { titulo: 'x', blocos: [] }], ['PUT', '/api/obras/cadastro', { obra: 'Residencial Alpha' }],
+    ['POST', '/api/dados/atualizar', {}], ['GET', '/api/comentarios-telas'], ['POST', '/api/seguranca/acidentes', {}],
+    ['PUT', '/api/layouts/abas', { ordem: [] }],
+  ]) assert.equal((await coord(metodo, caminho, corpo)).status, 403, `${metodo} ${caminho}`);
+
+  for (const u of [compartilhado, deFora, criado.dados]) assert.equal((await planejamento('DELETE', `/api/usuarios/${u.id}`)).status, 200);
 });
 
 test('usuário desativado perde o acesso na hora', async () => {

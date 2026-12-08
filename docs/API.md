@@ -14,8 +14,8 @@ precisa reproduzir. Os cenários obrigatórios estão em `tests/api/contrato.mjs
 | Domínio | Só e-mails `@DOMINIO_EMAIL` (padrão `unitaengenharia.com.br`) no primeiro acesso e na criação de usuários do tipo Conta Microsoft; outro → 400. Tipo `senha` (clientes): qualquer domínio (v36.3). |
 | CSRF | Todo método ≠ GET exige o cabeçalho `X-Requested-With: fetch`; sem ele → 403. |
 | Permissão | 401 sem sessão; 403 se o papel não tem a capacidade. Papel relido do cadastro a cada requisição. |
-| Papéis | `dev` (tudo) · `planejamento` (ver, verSeguranca, editarSeguranca, editarFotos, editarConteudo, exportarPdf, gerenciarUsuarios) · `seguranca` (verSeguranca, editarSeguranca) · `obra` (ver, verSeguranca, editarFotos — v41.2) · `viewer` (ver, verSeguranca). Todos têm `conta`. Rota com lista de capacidades: basta uma. |
-| Acesso por obra (v26) | Para os papéis `viewer` e `obra` (v41.2; para `obra`, `obras` null ou `[]` = nenhuma obra e `apresentacoes` é sempre `"obra"`): `usuario.obras` (null = todas; lista de chaves = só essas; `[]` = nenhuma) e `usuario.apresentacoes` (`"ambas"` \| `"obra"` \| `"cliente"`). O servidor filtra **todas** as leituras: linhas das planilhas e do físico, cadastro, mídias, telas, arquivos e acidentes. Com só `"cliente"`, as colunas `"- Obra"` das planilhas (as que têm variante `"- Cliente"` em `public/js/domain/colunas.js`) não saem. Regras em `public/js/domain/acesso.js`. Os outros papéis veem tudo. |
+| Papéis | `dev` (tudo) · `planejamento` (ver, verSeguranca, editarSeguranca, editarFotos, editarConteudo, exportarPdf, gerenciarUsuarios) · `seguranca` (verSeguranca, editarSeguranca) · `coordenador` (ver, verSeguranca, editarFotos, gerenciarUsuarios — v42) · `obra` (ver, verSeguranca, editarFotos — v41.2) · `viewer` (ver, verSeguranca). Todos têm `conta`. Rota com lista de capacidades: basta uma. |
+| Acesso por obra (v26) | Para os papéis `viewer`, `obra` e `coordenador` (v41.2/v42; para `obra` e `coordenador`, `obras` null ou `[]` = nenhuma obra; `apresentacoes` é sempre `"obra"` para `obra` e `"ambas"` para `coordenador`): `usuario.obras` (null = todas; lista de chaves = só essas; `[]` = nenhuma) e `usuario.apresentacoes` (`"ambas"` \| `"obra"` \| `"cliente"`). O servidor filtra **todas** as leituras: linhas das planilhas e do físico, cadastro, mídias, telas, arquivos e acidentes. Com só `"cliente"`, as colunas `"- Obra"` das planilhas (as que têm variante `"- Cliente"` em `public/js/domain/colunas.js`) não saem. Regras em `public/js/domain/acesso.js`. Os outros papéis veem tudo. |
 | Senhas | Supabase: no Supabase Auth. Local: PBKDF2-SHA256, 210.000 iterações (`pbkdf2$<iter>$<sal b64>$<hash b64>`). |
 | Cookie (Supabase) | Além do id, guarda os tokens do Supabase Auth; a API renova o token vencido e devolve um cookie novo. Login Microsoft (v35): só o id, válido por 12 h. |
 | Login Microsoft (v35) | Com `AUTH_MODE=entra`, `usuario.login` = `"microsoft"` (padrão; entra pela conta do Office 365 e não usa senha do app — login com senha, troca de senha, convite e "esqueci minha senha" recusam ou ignoram) ou `"senha"` (e-mail e senha do app, ex.: clientes sem conta no 365). Desligado, tudo funciona como antes. Regras em `server/auth/microsoft.mjs` e `server/auth/autenticacao.mjs`. |
@@ -40,11 +40,16 @@ precisa reproduzir. Os cenários obrigatórios estão em `tests/api/contrato.mjs
 `usuario` = `{ id, nome, email, papel, ativo, criadoEm, ultimoAcesso?, obras?, apresentacoes? }` (nunca o hash).
 Sem `obras`/`apresentacoes` (usuários anteriores à v26) = todas as obras, Obra e Cliente.
 
-## Usuários (gerenciarUsuarios — Dev e Planejamento)
+## Usuários (gerenciarUsuarios — Dev, Planejamento e Coordenador/Gerente)
 
 v41.3: o Planejamento cria, edita e exclui usuários de qualquer papel **menos Dev**: criar ou promover a `dev`, ou editar,
 excluir e reenviar o acesso de um usuário Dev → **403** (`podeGerenciarPapel` em `public/js/domain/permissoes.js`). A lista
 (`GET`) traz todos.
+
+v42 — Coordenador/Gerente: só usuários de papel `obra` com alguma obra dele (a lista `GET` traz só esses). Criar exige
+`obras` com ao menos uma obra dele (400 sem nenhuma); obra de fora ou `null` → 403. No `PUT`, `obras` traz só as obras
+dele: as de outros responsáveis continuam gravadas. `DELETE` e `ativo: false` → 403 se o usuário também tem obra de
+outro responsável. Outro papel ou usuário sem obra dele (inclusive o próprio) → 403. Regras em `public/js/domain/acesso.js`.
 
 | Método | Caminho | Corpo → Resposta |
 |---|---|---|
@@ -113,7 +118,7 @@ Fonte online: `https://api.bcb.gov.br/dados/serie/bcdata.sgs.192/dados?formato=j
 | DELETE | `/arquivos/:id` | editarSeguranca ou editarFotos | descarta um arquivo (ex.: envio direto que falhou). Sem editarConteudo, só o que o próprio usuário enviou |
 | GET | `/midias?tipo=&chaveObra=&mes=` | ver | → `midia[]` (mês decrescente). Viewer restrito (v26): só obras liberadas e destino em apresentação liberada |
 | POST | `/midias` | editarFotos (`foto`) ou editarConteudo (`txc`) | `{ tipo: "txc"\|"foto", obra, mes: "AAAA-MM", grupo?, comentario?, arquivoId, destino?, ordem? }` → 201. `destino`: `"ambas"` (padrão) \| `"obra"` \| `"cliente"`; `visivelCliente` (antigo) ainda é aceito e é devolvido derivado do destino |
-| PUT | `/midias/:id` | idem | campos parciais → mídia (arquivo trocado é apagado) |
+| PUT | `/midias/:id` | idem | campos parciais → mídia (arquivo trocado é apagado). v42: sem editarConteudo (papéis `obra` e `coordenador`), o `destino` enviado é ignorado — no POST grava sempre `"ambas"` (Obra e Cliente); no PUT mantém o gravado |
 | DELETE | `/midias/:id` | idem | apaga a mídia e o arquivo. Papel `obra` (v41.2): mídia (antes e depois do PUT) só de obra vinculada → senão 403 |
 | GET | `/telas` | ver | → `tela[]` por ordem. Viewer restrito (v26): só telas ativas com destino em apresentação liberada e de todas as obras ou de alguma liberada; `obras` vem sem as não liberadas |
 | POST/PUT | `/telas`, `/telas/:id` | editarConteudo | `{ titulo, subtitulo?, destino: "obra"\|"cliente"\|"ambas" (padrão "cliente"), obras: [nome\|chave], ordem, ativa, blocos: [{ tipo: "imagem"\|"planilha"\|"texto", titulo?, arquivoId?, aba?, texto?, largura: "inteira"\|"metade" }] }` |
