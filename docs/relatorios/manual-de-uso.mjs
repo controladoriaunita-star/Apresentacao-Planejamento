@@ -116,6 +116,7 @@ cap('planejamento', 'Planejamento', 'Tarefas do Planejamento', `
     <li>Arraste as imagens. Cada imagem vira um registro com os mesmos dados; a ordem segue a seleção.</li>
     <li>Em "Apresentação", escolha onde a imagem aparece: Obra e Cliente, Somente Obra (imagens internas) ou Somente Cliente.</li>
   </ol>
+  <div class="nota"><b>Fotos enviadas pela obra</b>As fotos cadastradas pelo Coordenador/Gerente e pela equipe de obra entram sempre em Obra e Cliente (eles não veem a caixa "Apresentação"). Se uma delas deve ser só interna, edite a imagem aqui e troque para "Somente Obra" — a escolha do Planejamento continua valendo quando a obra editar a legenda depois.</div>
   ${telaAnotada('admin-midia-form', 'Cadastro de imagens', [
     { n: 1, titulo: 'Obra, mês, torre/local, ordem' }, { n: 2, titulo: 'Comentário' }, { n: 3, titulo: 'Arraste as imagens' }, { n: 4, titulo: 'Apresentação' },
   ])}
@@ -136,6 +137,31 @@ cap('planejamento', 'Planejamento', 'Tarefas do Planejamento', `
   </ol>
 `);
 
+cap('coordenador', 'Coordenador/Gerente', 'Tarefas do Coordenador/Gerente', `
+  <p>O Coordenador/Gerente é vinculado a uma ou mais obras pelo Planejamento (Administração → Usuários). Ele vê as apresentações <b>Obra e Cliente</b> só dessas obras — sem o botão "Exportar PDF" — e cuida das fotos e da equipe delas. Sem nenhuma obra vinculada, não vê nada.</p>
+  <h3>1. Enviar as fotos do mês</h3>
+  <ol class="passos">
+    <li>Abra a aba <b>Acompanhamento Fotográfico</b> e escolha a obra no filtro.</li>
+    <li>Clique em <b>Cadastrar fotos</b>, escolha o mês, informe o local (ex.: Fachada, Térreo) e escreva o comentário.</li>
+    <li>Arraste as imagens (qualquer formato, inclusive fotos do celular) e salve. Cada imagem vira um registro com os mesmos dados.</li>
+    <li>As fotos aparecem nas duas apresentações, Obra e Cliente.</li>
+    <li>Para corrigir: na foto, use <b>Editar</b> (legenda, local, mês ou trocar a imagem) ou <b>Excluir</b>.</li>
+  </ol>
+  <h3>2. Cadastrar a equipe da obra</h3>
+  <ol class="passos">
+    <li>Administração → <b>Usuários</b>. A lista mostra só os usuários da equipe de obra (papel Obra) das suas obras.</li>
+    <li>Clique em <b>Novo usuário</b>: nome, e-mail e tipo de login (Conta Microsoft, para quem tem Office 365; Senha do app, para os demais). O papel é sempre <b>Obra</b>.</li>
+    <li>Em "Obras da equipe", marque as obras da pessoa — aparecem só as suas, e é preciso marcar ao menos uma.</li>
+    <li>Salve. Com senha do app, a pessoa recebe o convite por e-mail para criar a senha (use "Reenviar e-mail de acesso" no Editar, se precisar).</li>
+  </ol>
+  <h3>3. Alterar, desativar ou excluir</h3>
+  <ol class="passos">
+    <li><b>Editar</b> muda o nome, o tipo de login e as obras marcadas. Desmarcar todas as suas obras tira a pessoa da sua lista.</li>
+    <li>Desmarque <b>Usuário ativo</b> para bloquear o acesso na hora, ou use <b>Excluir</b>.</li>
+  </ol>
+  <div class="nota"><b>Equipe compartilhada</b>Se a pessoa também trabalha em obras de outro coordenador, o formulário avisa que ela também está vinculada a obras de outro responsável. Você marca e desmarca só as suas obras — as do outro continuam — e não pode excluir nem desativar a pessoa: peça ao Planejamento.</div>
+`);
+
 cap('usuarios', 'Dev e Planejamento', 'Usuários', telaAnotada('admin-usuarios', 'Usuários', [
   { n: 1, titulo: 'Novo usuário', texto: 'Nome, e-mail, papel (Dev, Planejamento, Segurança, Coordenador/Gerente, Obra ou Viewer) e senha inicial. Combine a senha por um canal seguro.' },
   { n: 2, titulo: 'Lista', texto: 'Editar muda papel, desativa ou redefine a senha. Usuário desativado perde o acesso na hora.' },
@@ -150,13 +176,15 @@ cap('duvidas', 'Ajuda', 'Dúvidas comuns', tabela(['Situação', 'O que fazer'],
   ['Resumo Físico demora a abrir', 'Só acontece na primeira leitura após ligar o servidor (a aba tem ~25 mil linhas).'],
   ['Sem imagens no TxC/Fotos', 'Cadastre em Administração → TxC e fotos. Confira a caixa "Apresentação" da imagem (Obra, Cliente ou ambas).'],
   ['Esqueci a senha', 'Peça ao Dev para redefinir em Administração → Usuários.'],
+  ['Coordenador/Gerente não vê uma obra', 'O Planejamento precisa marcar a obra no usuário dele (Administração → Usuários → Editar).'],
+  ['Coordenador/Gerente não consegue excluir ou desativar alguém da equipe', 'A pessoa também tem obras de outro responsável. Retire só as suas obras ou peça ao Planejamento.'],
 ]));
 
 export function manualDeUso() {
   return pagina({
     titulo: 'Manual de uso da apresentação',
     eyebrow: 'Planejamento e Controle',
-    subtitulo: 'Como acessar, navegar pelas apresentações Obra e Cliente e manter o conteúdo (obras, TxC, fotos e novas telas).',
+    subtitulo: 'Como acessar, navegar pelas apresentações Obra e Cliente e manter o conteúdo (obras, TxC, fotos e novas telas) e as equipes das obras.',
     sumario: capitulos.map((c) => [c.id, c.titulo]),
     corpo: capitulos.map((c) => c.html).join(''),
   });
