@@ -3,6 +3,8 @@
  * Com o Supabase (`estado.convite`) o Dev não define senha: o usuário recebe um convite por e-mail e cria a sua.
  * v26: para o papel Viewer, escolhe quais obras (todas ou só as marcadas) e qual apresentação (Obra, Cliente ou
  * ambas) a pessoa vê — regras em domain/acesso.js, aplicadas pelo servidor.
+ * v41.2: para o papel Obra, só as obras vinculadas (sempre a lista marcada; nenhuma = não vê nenhuma obra) —
+ * a apresentação é sempre a Obra.
  * v35: tipo de login — conta Microsoft (padrão, Office 365) ou senha do app (quem não tem conta no 365, ex.: clientes).
  * Com o login Microsoft ativo, quem é "Microsoft" não tem senha nem convite no app.
  */
@@ -59,10 +61,12 @@ const TIPOS_LOGIN = { microsoft: 'Conta Microsoft', senha: 'Senha do app' };
 const tipoLogin = (u) => (u.login === 'senha' ? 'senha' : 'microsoft');
 const usaMicrosoft = (tipo) => estado.microsoft && tipo === 'microsoft';
 
-/** "Todas as obras · Obra e Cliente", "2 obras · Somente Cliente"… (só o Viewer é restrito). */
+/** "Todas as obras · Obra e Cliente", "2 obras · Somente Cliente"… (só Viewer e Obra são restritos). */
 function resumoAcesso(u) {
+  const contar = (n) => (n === 1 ? '1 obra' : n ? `${n} obras` : 'Nenhuma obra');
+  if (u.papel === 'obra') return `${contar(u.obras?.length ?? 0)} · ${APRESENTACOES.obra}`;
   if (u.papel !== 'viewer') return h('span', { class: 'muted' }, 'Tudo');
-  const obras = Array.isArray(u.obras) ? (u.obras.length === 1 ? '1 obra' : `${u.obras.length} obras`) : 'Todas as obras';
+  const obras = Array.isArray(u.obras) ? contar(u.obras.length) : 'Todas as obras';
   return `${obras} · ${APRESENTACOES[u.apresentacoes] ?? APRESENTACOES.ambas}`;
 }
 
@@ -100,25 +104,35 @@ function seletorAcesso(inicial) {
         h('input', { type: 'checkbox', checked: marcadas.has(o.chave), onchange: (e) => { e.target.checked ? marcadas.add(o.chave) : marcadas.delete(o.chave); desenharLista(); } }),
         o.nome))));
   }));
+  let papel = 'viewer';
+  const soMarcadas = () => papel === 'obra' || selecionadas.checked; // o papel Obra nunca tem "Todas as obras"
   const atualizar = () => {
-    lista.hidden = !selecionadas.checked;
-    contagem.textContent = selecionadas.checked ? `${[...marcadas].filter((c) => conhecidas.has(c)).length} de ${obras.length} obras marcadas — nenhuma marcada = não vê nenhuma obra.` : 'Inclui as obras que entrarem depois na planilha.';
+    lista.hidden = !soMarcadas();
+    contagem.textContent = soMarcadas() ? `${[...marcadas].filter((c) => conhecidas.has(c)).length} de ${obras.length} obras marcadas — nenhuma marcada = não vê nenhuma obra.` : 'Inclui as obras que entrarem depois na planilha.';
   };
   desenharLista();
-  atualizar();
 
-  const elemento = h('fieldset', { class: 'acesso-usuario stack', 'aria-label': 'Acesso do Viewer' },
-    h('legend', {}, 'Acesso do Viewer'),
-    campo('Apresentação', apresentacoes),
-    h('div', { class: 'row' },
-      h('label', { class: 'check' }, todas, 'Todas as obras'),
-      h('label', { class: 'check' }, selecionadas, 'Somente as obras selecionadas')),
-    contagem,
-    lista);
+  const legenda = h('legend', {});
+  const campoApresentacao = campo('Apresentação', apresentacoes);
+  const escolha = h('div', { class: 'row' },
+    h('label', { class: 'check' }, todas, 'Todas as obras'),
+    h('label', { class: 'check' }, selecionadas, 'Somente as obras selecionadas'));
+  const elemento = h('fieldset', { class: 'acesso-usuario stack' }, legenda, campoApresentacao, escolha, contagem, lista);
   return {
     elemento,
+    /** Só Viewer e Obra têm acesso por obra; para o Obra, só a lista (apresentação Obra e nada de "Todas"). */
+    mostrarPara(novo) {
+      papel = novo;
+      elemento.hidden = papel !== 'viewer' && papel !== 'obra';
+      legenda.textContent = papel === 'obra' ? 'Obras da equipe' : 'Acesso do Viewer';
+      elemento.setAttribute('aria-label', legenda.textContent);
+      campoApresentacao.hidden = escolha.hidden = papel === 'obra';
+      atualizar();
+    },
     // Obras marcadas que sumiram da planilha continuam gravadas (voltam a valer se a obra reaparecer).
-    valor: () => ({ obras: selecionadas.checked ? [...marcadas] : null, apresentacoes: apresentacoes.value }),
+    valor: () => (papel === 'obra'
+      ? { obras: [...marcadas], apresentacoes: 'obra' }
+      : { obras: selecionadas.checked ? [...marcadas] : null, apresentacoes: apresentacoes.value }),
   };
 }
 
@@ -132,8 +146,8 @@ function abrirForm(inicial, aoSalvar) {
   const ativo = h('input', { type: 'checkbox', checked: inicial.ativo !== false });
   const tipoInicial = tipoLogin(inicial);
   const login = h('select', {}, Object.entries(TIPOS_LOGIN).map(([k, rotulo]) => h('option', { value: k, selected: k === tipoInicial }, k === 'microsoft' ? `${rotulo} (Office 365)` : `${rotulo} (sem conta 365)`)));
-  const acessoViewer = seletorAcesso(inicial);
-  const mostrarAcesso = () => { acessoViewer.elemento.hidden = papel.value !== 'viewer'; };
+  const acessoPorObra = seletorAcesso(inicial);
+  const mostrarAcesso = () => acessoPorObra.mostrarPara(papel.value);
   papel.addEventListener('change', mostrarAcesso);
   mostrarAcesso();
   const acesso = estado.convite
@@ -161,7 +175,7 @@ function abrirForm(inicial, aoSalvar) {
   const m = abrirModal({
     titulo: editando ? `Editar ${inicial.nome}` : 'Novo usuário',
     conteudo: h('div', { class: 'stack' }, erro,
-      campo('Nome', nome), campo('E-mail', email), campo('Papel', papel), acessoViewer.elemento,
+      campo('Nome', nome), campo('E-mail', email), campo('Papel', papel), acessoPorObra.elemento,
       campo('Tipo de login', login, 'Senha do app: só para quem não tem conta no Office 365 (ex.: clientes).'), avisoMicrosoft, blocoAcesso,
       editando ? h('label', { class: 'check' }, ativo, 'Usuário ativo') : null),
     acoes: [
@@ -169,7 +183,7 @@ function abrirForm(inicial, aoSalvar) {
       botaoAcao('Salvar', async () => {
         montar(erro);
         try {
-          const liberado = papel.value === 'viewer' ? acessoViewer.valor() : {}; // os outros papéis veem tudo
+          const liberado = ['viewer', 'obra'].includes(papel.value) ? acessoPorObra.valor() : {}; // os outros papéis veem tudo
           const comSenha = !usaMicrosoft(login.value);
           const tipo = login.value !== tipoInicial ? { login: login.value } : {}; // só envia se mudou
           if (editando) await api.put(`/usuarios/${inicial.id}`, { nome: nome.value, papel: papel.value, ativo: ativo.checked, ...liberado, ...tipo, ...(comSenha && senha.value ? { senha: senha.value } : {}) });

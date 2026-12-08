@@ -5,7 +5,32 @@ Cada versão só é fechada com `npm run verificar` passando.
 | Ambiente | Versão |
 |---|---|
 | Produção | v36.4 (publicada em 25/11/2026) |
-| Dev (local) | v41.1 (em validação) |
+| Dev (local) | v41.2 (em validação) |
+
+## v41.2 — 08/12/2026 — Papel Obra (equipe de obra)
+
+> **Antes de publicar:** rodar `supabase/migrations/009_papel_obra.sql` no SQL Editor do Supabase (aceita o papel
+> `obra` em `perfis`; idempotente). Sem ela, criar ou mudar um usuário para o papel Obra dá erro no banco.
+
+- Novo papel **Obra** para as equipes de obra (Administração → Usuários). Vê **só a apresentação Obra** (nunca a
+  Cliente) e **só as obras vinculadas** a ele — reaproveita o acesso por obra da v26 (`perfis.obras`), agora valendo
+  para Viewer e Obra (`public/js/domain/acesso.js`). Para o papel Obra, nenhuma obra marcada (ou `null`) = não vê
+  nenhuma obra, nunca todas. Sem Administração, sem Exportar PDF; a aba Segurança do Trabalho faz parte da
+  apresentação Obra e fica só leitura, como no Viewer.
+- **Fotos do Acompanhamento Fotográfico**: o papel Obra cadastra, edita (legenda, local, mês, imagem) e exclui
+  **qualquer** foto das obras vinculadas, pela própria aba (botões "Cadastrar fotos", "Editar" e "Excluir" na
+  galeria — também para Dev e Planejamento). Depois de editar, a galeria continua na foto editada.
+- Capacidade nova `editarFotos` (Dev, Planejamento e Obra) em `public/js/domain/permissoes.js`; TxC, telas,
+  cadastro de obras e atualizar dados continuam em `editarConteudo`. O **servidor bloqueia**: `POST/PUT/DELETE
+  /api/midias` exigem `editarFotos` para foto e `editarConteudo` para TxC, e o papel Obra só grava mídia de obra
+  vinculada (403 em outra obra, ao mover a foto para outra obra ou ao trocar para TxC). Envio de arquivo aceita
+  `editarSeguranca` ou `editarFotos` (o roteador aceita lista de capacidades); sem `editarConteudo`, só apaga o
+  arquivo que o próprio usuário enviou.
+- Administração → Usuários: com o papel Obra, o quadro "Obras da equipe" mostra só a lista de obras (sem
+  "Todas as obras" nem a escolha de apresentação); a coluna Acesso mostra "1 obra · Somente Obra".
+- Testes: `tests/domain/permissoes.test.mjs` (matriz e acesso do papel Obra), `tests/api/contrato.mjs` (bloqueio das
+  fotos por obra, local e Supabase) e e2e `04-acesso-por-obra` (cadastro do usuário, navegação e fotos).
+- Docs: README, `docs/API.md`, `docs/SUPABASE_VERCEL.md` e manual de uso.
 
 ## v41.1 — 04/12/2026 — INCC: "Buscar meses novos" sem falso erro
 
