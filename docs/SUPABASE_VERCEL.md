@@ -96,7 +96,7 @@ migrado ficam duplicados por e-mail — o script pula e-mails que já existem.
 - **Dentro do Portal Unità (iframe)**: o login é separado do da aba aberta direto no app (cookie particionado por
   site). O convite e o "esqueci minha senha" abrem numa aba própria; depois a pessoa entra no portal com e-mail e
   senha. Safari bloqueia cookies dentro de iframes de outro site: lá, abrir o app numa aba.
-- **Papéis**: Dev (tudo, inclusive usuários), Planejamento (conteúdo), Segurança (só Segurança do Trabalho), Obra
+- **Papéis**: Dev (tudo, inclusive usuários), Planejamento (conteúdo e usuários, menos Dev — v41.3), Segurança (só Segurança do Trabalho), Obra
   (equipe de obra: apresentação Obra e fotos das obras vinculadas — v41.2) e Viewer (só vê). Mudar papel ou desativar
   vale na hora.
 

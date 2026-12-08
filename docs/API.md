@@ -14,7 +14,7 @@ precisa reproduzir. Os cenários obrigatórios estão em `tests/api/contrato.mjs
 | Domínio | Só e-mails `@DOMINIO_EMAIL` (padrão `unitaengenharia.com.br`) no primeiro acesso e na criação de usuários do tipo Conta Microsoft; outro → 400. Tipo `senha` (clientes): qualquer domínio (v36.3). |
 | CSRF | Todo método ≠ GET exige o cabeçalho `X-Requested-With: fetch`; sem ele → 403. |
 | Permissão | 401 sem sessão; 403 se o papel não tem a capacidade. Papel relido do cadastro a cada requisição. |
-| Papéis | `dev` (tudo) · `planejamento` (ver, verSeguranca, editarSeguranca, editarFotos, editarConteudo, exportarPdf) · `seguranca` (verSeguranca, editarSeguranca) · `obra` (ver, verSeguranca, editarFotos — v41.2) · `viewer` (ver, verSeguranca). Todos têm `conta`. Rota com lista de capacidades: basta uma. |
+| Papéis | `dev` (tudo) · `planejamento` (ver, verSeguranca, editarSeguranca, editarFotos, editarConteudo, exportarPdf, gerenciarUsuarios) · `seguranca` (verSeguranca, editarSeguranca) · `obra` (ver, verSeguranca, editarFotos — v41.2) · `viewer` (ver, verSeguranca). Todos têm `conta`. Rota com lista de capacidades: basta uma. |
 | Acesso por obra (v26) | Para os papéis `viewer` e `obra` (v41.2; para `obra`, `obras` null ou `[]` = nenhuma obra e `apresentacoes` é sempre `"obra"`): `usuario.obras` (null = todas; lista de chaves = só essas; `[]` = nenhuma) e `usuario.apresentacoes` (`"ambas"` \| `"obra"` \| `"cliente"`). O servidor filtra **todas** as leituras: linhas das planilhas e do físico, cadastro, mídias, telas, arquivos e acidentes. Com só `"cliente"`, as colunas `"- Obra"` das planilhas (as que têm variante `"- Cliente"` em `public/js/domain/colunas.js`) não saem. Regras em `public/js/domain/acesso.js`. Os outros papéis veem tudo. |
 | Senhas | Supabase: no Supabase Auth. Local: PBKDF2-SHA256, 210.000 iterações (`pbkdf2$<iter>$<sal b64>$<hash b64>`). |
 | Cookie (Supabase) | Além do id, guarda os tokens do Supabase Auth; a API renova o token vencido e devolve um cookie novo. Login Microsoft (v35): só o id, válido por 12 h. |
@@ -40,14 +40,18 @@ precisa reproduzir. Os cenários obrigatórios estão em `tests/api/contrato.mjs
 `usuario` = `{ id, nome, email, papel, ativo, criadoEm, ultimoAcesso?, obras?, apresentacoes? }` (nunca o hash).
 Sem `obras`/`apresentacoes` (usuários anteriores à v26) = todas as obras, Obra e Cliente.
 
-## Usuários (administrar)
+## Usuários (gerenciarUsuarios — Dev e Planejamento)
+
+v41.3: o Planejamento cria, edita e exclui usuários de qualquer papel **menos Dev**: criar ou promover a `dev`, ou editar,
+excluir e reenviar o acesso de um usuário Dev → **403** (`podeGerenciarPapel` em `public/js/domain/permissoes.js`). A lista
+(`GET`) traz todos.
 
 | Método | Caminho | Corpo → Resposta |
 |---|---|---|
 | GET | `/usuarios` | → `usuario[]` |
 | POST | `/usuarios` | `{ nome, email, papel, senha, login?, obras?, apresentacoes? }` → 201 `usuario`. `login` (v35): `"microsoft"` (padrão; com o login Microsoft ativo, sem senha nem convite) \| `"senha"`. `obras`: `null` (todas) ou lista de nomes/chaves, gravada pela chave; `apresentacoes`: `"ambas"` (padrão) \| `"obra"` \| `"cliente"`; outro valor → 400. 409 e-mail repetido; 400 validação. Supabase: sem `senha` — envia o convite por e-mail |
 | POST | `/usuarios/:id/acesso` | → `{ ok }`. Reenvia o convite (ou o link de nova senha, se o e-mail já foi confirmado). Local: 400 |
-| PUT | `/usuarios/:id` | `{ nome?, papel?, ativo?, senha?, login?, obras?, apresentacoes? }` → `usuario` (vale na hora, sem novo login). 400 se o Dev tentar se desativar/rebaixar |
+| PUT | `/usuarios/:id` | `{ nome?, papel?, ativo?, senha?, login?, obras?, apresentacoes? }` → `usuario` (vale na hora, sem novo login). 400 se o usuário tentar mudar o próprio papel ou se desativar; 404 id inexistente |
 | DELETE | `/usuarios/:id` | → `{ ok }`. 400 para o próprio usuário |
 
 ## Dados das apresentações

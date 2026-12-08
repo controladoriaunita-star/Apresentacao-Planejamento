@@ -142,11 +142,11 @@ test('dados: resumo com as 3 abas, cadastro e INCC; físico por obra', async () 
   assert.equal(f.dados.linhas.length, 24 * 4, '4 itens × 24 meses, filtro ignora caixa');
 });
 
-test('permissões: viewer só lê; planejamento edita conteúdo; só dev administra', async () => {
+test('permissões: viewer só lê; planejamento edita conteúdo e usuários; só dev administra', async () => {
   assert.equal((await viewer('POST', '/api/dados/atualizar')).status, 403);
   assert.equal((await viewer('PUT', '/api/obras/cadastro', { obra: 'X' })).status, 403);
   assert.equal((await viewer('GET', '/api/usuarios')).status, 403);
-  assert.equal((await planejamento('GET', '/api/usuarios')).status, 403);
+  assert.equal((await planejamento('GET', '/api/usuarios')).status, 200, 'v41.3: Planejamento gerencia usuários (menos Dev)');
   const atualizado = await planejamento('POST', '/api/dados/atualizar');
   assert.equal(atualizado.status, 200);
   assert.ok(atualizado.dados.abas['BD_Infos Gerais'].linhas.length, 'devolve o resumo já relido');
@@ -493,6 +493,34 @@ test('INCC manual prevalece', async () => {
   assert.equal(r.status, 200);
   assert.deepEqual(r.dados.itens.find((i) => i.mes === '2026-09'), { mes: '2026-09', indice: 1300.5, origem: 'manual' });
   assert.equal((await planejamento('PUT', '/api/incc/setembro', { indice: 1 })).status, 400);
+});
+
+/** v41.3 — O Planejamento cadastra usuários de qualquer papel menos Dev e não mexe nos usuários Dev. */
+test('Planejamento gerencia usuários, menos os de papel Dev', async () => {
+  const comSenha = (corpo) => (store === 'local' ? { ...corpo, senha: 'senha-forte-8' } : corpo); // Supabase: convite
+  let r = await planejamento('POST', '/api/usuarios', comSenha({ nome: 'Novo Viewer', email: 'novo-viewer@unita.com.br', papel: 'viewer' }));
+  assert.equal(r.status, 201, JSON.stringify(r.dados));
+  const novo = r.dados;
+  r = await planejamento('POST', '/api/usuarios', comSenha({ nome: 'Equipe Plan', email: 'equipe-plan@unita.com.br', papel: 'obra', obras: ['Residencial Alpha'] }));
+  assert.deepEqual([r.status, r.dados.obras], [201, ['residencial alpha']], 'vincula as obras do papel Obra');
+  const equipe = r.dados;
+  assert.equal((await planejamento('POST', '/api/usuarios', comSenha({ nome: 'X', email: 'x-dev@unita.com.br', papel: 'dev' }))).status, 403, 'não cria Dev');
+
+  const lista = (await planejamento('GET', '/api/usuarios')).dados;
+  const umDev = lista.find((u) => u.papel === 'dev');
+  const eu = lista.find((u) => u.email === 'plan@unita.com.br');
+  assert.equal((await planejamento('PUT', `/api/usuarios/${novo.id}`, { papel: 'planejamento' })).dados.papel, 'planejamento');
+  assert.equal((await planejamento('PUT', `/api/usuarios/${novo.id}`, { papel: 'dev' })).status, 403, 'não promove a Dev');
+  assert.equal((await planejamento('PUT', `/api/usuarios/${umDev.id}`, { nome: 'Outro nome' })).status, 403, 'não edita Dev');
+  assert.equal((await planejamento('PUT', `/api/usuarios/${umDev.id}`, { ativo: false })).status, 403, 'não desativa Dev');
+  assert.equal((await planejamento('POST', `/api/usuarios/${umDev.id}/acesso`)).status, 403);
+  assert.equal((await planejamento('DELETE', `/api/usuarios/${umDev.id}`)).status, 403, 'não exclui Dev');
+  assert.equal((await planejamento('PUT', `/api/usuarios/${eu.id}`, { papel: 'viewer' })).status, 400, 'não muda o próprio papel');
+  assert.equal((await planejamento('PUT', '/api/usuarios/nao-existe', { nome: 'x' })).status, 404);
+  assert.equal((await viewer('GET', '/api/usuarios')).status, 403, 'Viewer segue sem acesso');
+  assert.equal((await planejamento('PUT', '/api/layouts/abas', { ordem: [] })).status, 403, 'layout continua só do Dev');
+
+  for (const u of [novo, equipe]) assert.equal((await planejamento('DELETE', `/api/usuarios/${u.id}`)).status, 200);
 });
 
 test('usuário desativado perde o acesso na hora', async () => {

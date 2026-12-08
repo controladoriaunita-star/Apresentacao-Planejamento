@@ -100,3 +100,38 @@ test('papel Obra: só a apresentação Obra das obras vinculadas e as fotos dela
   await page.getByRole('dialog').getByRole('button', { name: 'Excluir' }).click();
   await expect(page.getByText('Imagem excluída')).toBeVisible();
 });
+
+/**
+ * v41.3: o Planejamento abre Administração → Usuários e cadastra usuários de qualquer papel menos Dev; os usuários
+ * Dev aparecem na lista, mas sem Editar nem Excluir.
+ */
+const PLANEJAMENTO = { nome: 'Planejamento E2E', email: 'planejamento@e2e.test', senha: 'senha-e2e-987' };
+
+test('Planejamento cadastra usuários, menos Dev', async ({ page }) => {
+  await entrar(page, DEV);
+  await page.goto('/#/admin/usuarios');
+  await page.getByRole('button', { name: 'Novo usuário' }).click();
+  let modal = page.getByRole('dialog');
+  await modal.getByLabel('Nome').fill(PLANEJAMENTO.nome);
+  await modal.getByLabel('E-mail').fill(PLANEJAMENTO.email);
+  await modal.getByLabel('Papel').selectOption('planejamento');
+  await modal.getByLabel('Senha inicial').fill(PLANEJAMENTO.senha);
+  await modal.getByRole('button', { name: 'Salvar' }).click();
+  await expect(page.getByRole('cell', { name: PLANEJAMENTO.email })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Sair' }).click();
+  await entrar(page, PLANEJAMENTO);
+  await page.goto('/#/admin/usuarios');
+  await expect(page.getByRole('heading', { name: 'Usuários' })).toBeVisible();
+  const linhaDev = page.getByRole('row', { name: new RegExp(DEV.email) });
+  await expect(linhaDev.getByRole('button')).toHaveCount(0); // sem Editar/Excluir em usuário Dev
+
+  await page.getByRole('button', { name: 'Novo usuário' }).click();
+  modal = page.getByRole('dialog');
+  await expect(modal.getByLabel('Papel').locator('option')).toHaveText(['Planejamento', 'Segurança', 'Obra', 'Viewer']);
+  await modal.getByLabel('Nome').fill('Cliente E2E');
+  await modal.getByLabel('E-mail').fill('cliente@e2e.test');
+  await modal.getByLabel('Senha inicial').fill('senha-e2e-111');
+  await modal.getByRole('button', { name: 'Salvar' }).click();
+  await expect(page.getByRole('row', { name: /Cliente E2E/ })).toContainText('Viewer');
+});
