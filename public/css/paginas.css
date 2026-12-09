@@ -498,6 +498,7 @@ main.conteudo:has(.rodape-fixo) > div:last-child { flex: 1; display: flex; flex-
 .form-grupo + .form-grupo { margin-top: 22px; }
 .form-grupo > .sub { margin-bottom: 10px; }
 .lista-admin { width: 100%; }
+.busca-usuarios { width: 240px; max-width: 100%; }
 .lista-admin td.acoes { text-align: right; white-space: nowrap; }
 .miniatura-admin { height: 44px; width: 64px; object-fit: cover; border-radius: 8px; display: block; }
 .bloco-editor { border: 1px solid var(--border-soft); background: var(--ink-50); border-radius: var(--r-card); padding: 14px; display: grid; gap: 12px; }

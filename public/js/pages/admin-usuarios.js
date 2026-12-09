@@ -18,10 +18,12 @@ import { h, montar } from '../core/dom.js';
 import { fmtDataHora } from '../core/formato.js';
 import { estado } from '../core/estado.js';
 import { APRESENTACOES, dividirObras, obrasGeridas, podeGerenciarUsuario, podeRemoverUsuario } from '../domain/acesso.js';
+import { semAcento } from '../domain/normalizar.js';
 import { PAPEIS, podeGerenciarPapel } from '../domain/permissoes.js';
 import { abrirModal, alerta, badge, botaoAcao, campo, carregando, confirmar, toast } from '../ui/componentes.js';
 
 export async function renderAdminUsuarios(alvo) {
+  let termo = ''; // v42.1: busca pelo nome — continua aplicada quando a lista recarrega (salvar/excluir)
   const desenhar = async () => {
     montar(alvo, carregando(4));
     let usuarios;
@@ -30,28 +32,38 @@ export async function renderAdminUsuarios(alvo) {
     } catch (e) {
       return montar(alvo, alerta('error', 'Erro ao carregar', e.message));
     }
+    const corpo = h('tbody');
+    const filtrar = () => {
+      const texto = semAcento(termo.trim());
+      const visiveis = usuarios.filter((u) => semAcento(u.nome).includes(texto));
+      montar(corpo, visiveis.length ? visiveis.map(linha) : h('tr', {}, h('td', { class: 'muted', colspan: 8 }, 'Nenhum usuário encontrado.')));
+    };
+    const busca = h('input', { type: 'search', class: 'busca-usuarios', value: termo, placeholder: 'Buscar pelo nome', autocomplete: 'off', 'aria-label': 'Buscar usuário pelo nome', oninput: (e) => { termo = e.target.value; filtrar(); } });
+    const linha = (u) => h('tr', {},
+      h('td', { class: 'first' }, u.nome),
+      h('td', { class: 'esq' }, u.email),
+      h('td', { class: 'esq' }, PAPEIS[u.papel]?.nome ?? u.papel),
+      h('td', { class: 'esq' }, resumoAcesso(u)),
+      h('td', { class: 'esq' }, TIPOS_LOGIN[tipoLogin(u)]),
+      h('td', {}, situacao(u)),
+      h('td', { class: 'muted' }, fmtDataHora(u.ultimoAcesso)),
+      h('td', { class: 'acoes' },
+        gerenciavel(u) ? h('button', { class: 'btn ghost sm', type: 'button', onclick: () => abrirForm(u, desenhar) }, 'Editar') : null,
+        u.id !== estado.usuario.id && podeRemoverUsuario(estado.usuario, u) ? h('button', { class: 'btn ghost sm', type: 'button', onclick: async () => {
+          if (!(await confirmar('Excluir usuário?', `${u.nome} perderá o acesso.`, { rotulo: 'Excluir', perigo: true }))) return;
+          await api.del(`/usuarios/${u.id}`);
+          toast('success', 'Usuário excluído');
+          desenhar();
+        } }, 'Excluir') : null));
+    filtrar();
     montar(alvo,
       h('div', { class: 'titulo-pagina' },
         h('div', {}, h('h1', {}, 'Usuários'), h('p', {}, Object.values(PAPEIS).map((p) => `${p.nome}: ${p.descricao}`).join(' · '))),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => abrirForm({}, desenhar) }, 'Novo usuário')),
+        h('div', { class: 'row' }, busca,
+          h('button', { class: 'btn primary', type: 'button', onclick: () => abrirForm({}, desenhar) }, 'Novo usuário'))),
       h('div', { class: 'sheet' }, h('table', { class: 'lista-admin' },
         h('thead', {}, h('tr', {}, h('th', { class: 'first' }, 'Nome'), h('th', {}, 'E-mail'), h('th', {}, 'Papel'), h('th', {}, 'Acesso'), h('th', {}, 'Login'), h('th', {}, 'Situação'), h('th', {}, 'Último acesso'), h('th', {}))),
-        h('tbody', {}, usuarios.map((u) => h('tr', {},
-          h('td', { class: 'first' }, u.nome),
-          h('td', { class: 'esq' }, u.email),
-          h('td', { class: 'esq' }, PAPEIS[u.papel]?.nome ?? u.papel),
-          h('td', { class: 'esq' }, resumoAcesso(u)),
-          h('td', { class: 'esq' }, TIPOS_LOGIN[tipoLogin(u)]),
-          h('td', {}, situacao(u)),
-          h('td', { class: 'muted' }, fmtDataHora(u.ultimoAcesso)),
-          h('td', { class: 'acoes' },
-            gerenciavel(u) ? h('button', { class: 'btn ghost sm', type: 'button', onclick: () => abrirForm(u, desenhar) }, 'Editar') : null,
-            u.id !== estado.usuario.id && podeRemoverUsuario(estado.usuario, u) ? h('button', { class: 'btn ghost sm', type: 'button', onclick: async () => {
-              if (!(await confirmar('Excluir usuário?', `${u.nome} perderá o acesso.`, { rotulo: 'Excluir', perigo: true }))) return;
-              await api.del(`/usuarios/${u.id}`);
-              toast('success', 'Usuário excluído');
-              desenhar();
-            } }, 'Excluir') : null)))))));
+        corpo)));
   };
   await desenhar();
 }
