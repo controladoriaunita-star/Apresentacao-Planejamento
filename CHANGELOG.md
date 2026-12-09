@@ -5,7 +5,14 @@ Cada versão só é fechada com `npm run verificar` passando.
 | Ambiente | Versão |
 |---|---|
 | Produção | v42 (publicada em 08/12/2026) |
-| Dev (local) | v42 |
+| Dev (local) | v42.1 |
+
+## v42.1 — 09/12/2026 — Busca de usuários pelo nome
+
+- **Administração → Usuários** ganha um campo **"Buscar pelo nome"** ao lado de "Novo usuário": filtra a lista
+  enquanto se digita, sem diferenciar maiúsculas nem acentos. A busca continua aplicada depois de salvar ou excluir
+  um usuário; sem resultado, aparece "Nenhum usuário encontrado.".
+- Só na tela (`public/js/pages/admin-usuarios.js`); sem migration. Teste: e2e `04-acesso-por-obra`.
 
 ## v42 — 08/12/2026 — Papel Coordenador/Gerente
 

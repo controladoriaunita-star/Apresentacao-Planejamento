@@ -185,3 +185,17 @@ test('Coordenador/Gerente cadastra a equipe só nas obras dele', async ({ page }
   await modal.getByRole('button', { name: 'Salvar' }).click();
   await expect(page.getByRole('row', { name: /Equipe Coord E2E/ })).toContainText('1 obra · Somente Obra');
 });
+
+/** v42.1: busca pelo nome em Administração → Usuários — sem diferenciar maiúsculas nem acentos. */
+test('Busca de usuários pelo nome', async ({ page }) => {
+  await entrar(page, DEV);
+  await page.goto('/#/admin/usuarios');
+  const busca = page.getByRole('searchbox', { name: 'Buscar usuário pelo nome' });
+  await busca.fill('RESTRÍTO');
+  await expect(page.getByRole('row', { name: /Restrito E2E/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Equipe E2E/ })).toHaveCount(0);
+  await busca.fill('ninguém com este nome');
+  await expect(page.getByText('Nenhum usuário encontrado.')).toBeVisible();
+  await busca.fill('');
+  await expect(page.getByRole('row', { name: /Equipe E2E/ })).toBeVisible();
+});
