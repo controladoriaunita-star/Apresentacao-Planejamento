@@ -4,7 +4,7 @@ Cada versão só é fechada com `npm run verificar` passando.
 
 | Ambiente | Versão |
 |---|---|
-| Produção | v42 (publicada em 08/12/2026) |
+| Produção | v42.2 (publicada em 14/12/2026) |
 | Dev (local) | v42.2 |
 
 ## v42.2 — 14/12/2026 — Importação da Segurança não repete o histórico
