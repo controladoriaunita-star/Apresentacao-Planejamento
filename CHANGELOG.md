@@ -5,7 +5,16 @@ Cada versão só é fechada com `npm run verificar` passando.
 | Ambiente | Versão |
 |---|---|
 | Produção | v42 (publicada em 08/12/2026) |
-| Dev (local) | v42.1 |
+| Dev (local) | v42.2 |
+
+## v42.2 — 14/12/2026 — Importação da Segurança não repete o histórico
+
+- A importação da planilha de Segurança do Trabalho (acidentes e quase acidentes) passa a gravar a chave de
+  repetição pelo **nome da obra na planilha**, que não muda com o de-para. Reimportar o arquivo com todo o histórico
+  não cria registros repetidos, esteja a obra associada ao cadastro ou não (antes, um registro importado já associado
+  voltava como novo se a obra fosse importada de novo sem o de-para). A chave pela obra do cadastro continua valendo
+  como alternativa, então um acidente cadastrado à mão também não é importado de novo.
+- `analisarImportacao` em `public/js/domain/seguranca.js`; sem migration. Teste: `seguranca.test.mjs`.
 
 ## v42.1 — 09/12/2026 — Busca de usuários pelo nome
 
