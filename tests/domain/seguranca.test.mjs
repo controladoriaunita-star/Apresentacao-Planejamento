@@ -147,6 +147,13 @@ test('de-para em branco: entra com o nome da planilha e não duplica ao associar
   const gravado = new Map([[sem.linhas[0].acidente.chaveDedup, sem.linhas[0].acidente]]);
   const depois = analisarImportacao(linhas, cadastros, gravado, { modo: 'quase', hoje: '2026-11-23', mapaObras: { 'viva benx klabin': 'o1' } });
   assert.deepEqual([depois.totais.novos, depois.totais.existentes], [0, 1]);
+  // v42.2: o inverso — importado já associado e reimportado sem o de-para — também não duplica.
+  const gravadoAssociado = new Map([[depois.linhas[0].acidente.chaveDedup, depois.linhas[0].acidente]]);
+  const semDePara = analisarImportacao(linhas, cadastros, gravadoAssociado, { modo: 'quase', hoje: '2026-11-23' });
+  assert.deepEqual([semDePara.totais.novos, semDePara.totais.existentes], [0, 1]);
+  // Cadastrado à mão (chave pela obra do cadastro) e depois importado: continua o mesmo registro.
+  const manual = new Map([[depois.linhas[0].chaveAlternativa, depois.linhas[0].acidente]]);
+  assert.equal(analisarImportacao(linhas, cadastros, manual, { modo: 'quase', hoje: '2026-11-23', mapaObras: { 'viva benx klabin': 'o1' } }).totais.existentes, 1);
 });
 
 test('pirâmide de Bird: cores próprias por nível, separadas das cores dos tipos', () => {

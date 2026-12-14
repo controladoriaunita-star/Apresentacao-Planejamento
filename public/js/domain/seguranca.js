@@ -303,8 +303,13 @@ export function analisarImportacao(linhas, cadastros, existentes, { mapaObras = 
       }
     }
     const { acidente, erros: errosCampos } = validarAcidente({ ...entrada, obraId: cadastro?.id ?? '', obraPlanilha: cadastro ? null : entrada.obra }, { hoje });
-    // Já importado antes só com o nome da planilha e agora associado a uma obra: continua sendo o mesmo registro.
-    const chaveAlternativa = acidente && cadastro ? chaveDeduplicacao({ ...acidente, obraId: null, obraPlanilha: entrada.obra }) : null;
+    // v42.2: importado grava a chave pelo nome da planilha, que não muda com o de-para — reimportar o histórico não
+    // duplica, esteja a obra associada ou não. A chave pela obra do cadastro fica como alternativa (cadastro manual).
+    let chaveAlternativa = null;
+    if (acidente && cadastro) {
+      chaveAlternativa = acidente.chaveDedup;
+      acidente.chaveDedup = chaveDeduplicacao({ ...acidente, obraId: null, obraPlanilha: entrada.obra });
+    }
     erros.push(...errosCampos.filter((e) => !e.startsWith('Obra não informada')));
     let situacao = erros.length ? 'erro' : 'novo';
     if (acidente && !erros.length) {
