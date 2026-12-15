@@ -10,7 +10,8 @@ const test = base.extend({
   page: async ({ page }, use) => {
     const problemas = [];
     page.on('pageerror', (e) => problemas.push(`pageerror: ${e.message}`));
-    page.on('console', (m) => { if (m.type() === 'error') problemas.push(`console: ${m.text()}`); });
+    // net::ERR_FAILED = pedido abortado de propósito pelo teste (page.route → abort), não erro do app.
+    page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('net::ERR_FAILED')) problemas.push(`console: ${m.text()}`); });
     page.on('response', (r) => { if (r.status() >= 500) problemas.push(`HTTP ${r.status()} ${r.url()}`); });
     await use(page);
     expect(problemas, problemas.join('\n')).toEqual([]);
