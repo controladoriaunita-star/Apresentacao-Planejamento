@@ -5,7 +5,14 @@ Cada versão só é fechada com `npm run verificar` passando.
 | Ambiente | Versão |
 |---|---|
 | Produção | v42.2 (publicada em 14/12/2026) |
-| Dev (local) | v42.2 |
+| Dev (local) | v42.3 |
+
+## v42.3 — 15/12/2026 — Novas telas não somem do menu
+
+- Desde a v40.7 o app relê as **Novas telas** a cada troca de aba. Se essa releitura falhasse uma vez (rede lenta,
+  servidor "acordando" na Vercel, sessão renovando), a lista era zerada e as telas sumiam do menu — e a tela aberta
+  ficava em branco — até a próxima releitura dar certo. Agora a falha mantém as telas já carregadas.
+- `carregarTelas` em `public/js/main.js`; sem migration. Teste: e2e `01-apresentacao` (releitura com falha).
 
 ## v42.2 — 14/12/2026 — Importação da Segurança não repete o histórico
 

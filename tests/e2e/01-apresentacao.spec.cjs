@@ -546,6 +546,13 @@ test('Novas telas e imagens aparecem só na apresentação escolhida (Obra, Clie
   await expect(menu.getByRole('link', { name: 'Marcos do cliente' })).toBeVisible();
   await expect(menu.getByRole('link', { name: 'Cronograma geral' })).toBeVisible();
   await expect(menu.getByRole('link', { name: 'Equipe interna' })).toHaveCount(0);
+  // v42.3: se a releitura das telas falhar ao trocar de aba, as telas continuam no menu.
+  await page.route('**/api/telas', (rota) => rota.abort());
+  const falhou = page.waitForEvent('requestfailed', (r) => r.url().includes('/api/telas'));
+  await page.goto('/#/cliente/resumo-economico');
+  await falhou;
+  await expect(menu.getByRole('link', { name: 'Marcos do cliente' })).toBeVisible();
+  await page.unroute('**/api/telas');
 
   // Fotos de cada apresentação (obra Alpha, mês 03/2026)
   await page.goto('/#/obra/fotos');
