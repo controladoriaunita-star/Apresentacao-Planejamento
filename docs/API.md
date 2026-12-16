@@ -36,6 +36,7 @@ precisa reproduzir. Os cenários obrigatórios estão em `tests/api/contrato.mjs
 | PUT | `/auth/senha` | conta | `{ senhaAtual, novaSenha }` → `{ ok }` |
 | POST | `/auth/recuperar` | pública | `{ email }` → `{ ok }` (igual exista ou não o e-mail; envia o link de nova senha). Local: 400. Conta no limite de 8/min |
 | POST | `/auth/definir-senha` | pública | `{ token, senha }` ou `{ tokenHash, tipo, senha }` → `{ usuario }` + cookie. `token` = `access_token` do link do Supabase (`#access_token=…&type=invite\|recovery`); `tokenHash`/`tipo` = link do e-mail do 365 (v36.2, `#token_hash=…&type=invite\|recovery`), trocado por sessão só nesta chamada. 400 token inválido/vencido; 403 usuário inativo. Local: 400 |
+| POST | `/auth/primeiro-acesso` | pública | v42.4 — `{ email, novoEmail, senha }` → `{ usuario }` + cookie. Primeiro acesso do cliente: `email` = o cadastrado pela Unità (caixa fictícia), uma única vez — só usuário ativo, Tipo de login = Senha do app e sem `ultimoAcesso`. Troca o e-mail pelo `novoEmail` (mesmo `id`: obras e apresentações continuam) e grava a senha. 400 e-mail não encontrado / acesso já feito / dados inválidos; 409 `novoEmail` de outro usuário; 429 limite de tentativas por IP |
 
 `usuario` = `{ id, nome, email, papel, ativo, criadoEm, ultimoAcesso?, obras?, apresentacoes? }` (nunca o hash).
 Sem `obras`/`apresentacoes` (usuários anteriores à v26) = todas as obras, Obra e Cliente.

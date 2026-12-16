@@ -199,3 +199,38 @@ test('Busca de usuários pelo nome', async ({ page }) => {
   await busca.fill('');
   await expect(page.getByRole('row', { name: /Equipe E2E/ })).toBeVisible();
 });
+
+/**
+ * v42.4: primeiro acesso do cliente — com o e-mail fictício cadastrado pela Unità, ele informa o próprio e-mail,
+ * cria a senha e entra; o acesso por obra continua o mesmo.
+ */
+test('Primeiro acesso do cliente troca o e-mail e mantém o acesso', async ({ page }) => {
+  await entrar(page, DEV);
+  await page.goto('/#/admin/usuarios');
+  await page.getByRole('button', { name: 'Novo usuário' }).click();
+  const modal = page.getByRole('dialog');
+  await modal.getByLabel('Nome').fill('Cliente Ficticio E2E');
+  await modal.getByLabel('E-mail').fill('cliente.ficticio@e2e.test');
+  await modal.getByRole('group', { name: 'Acesso do Viewer' }).getByRole('combobox', { name: 'Apresentação' }).selectOption('cliente');
+  await modal.getByLabel('Somente as obras selecionadas').check();
+  await modal.getByRole('group', { name: 'Obras liberadas' }).getByRole('checkbox', { name: 'Residencial Alpha' }).check();
+  await modal.getByLabel('Tipo de login').selectOption('senha');
+  await modal.getByLabel('Senha inicial').fill('provisoria-e2e-1');
+  await modal.getByRole('button', { name: 'Salvar' }).click();
+  await expect(page.getByRole('row', { name: /Cliente Ficticio E2E/ })).toContainText('1 obra · Somente Cliente');
+  await page.getByRole('button', { name: 'Sair' }).click();
+
+  await page.getByRole('button', { name: 'Primeiro acesso' }).click();
+  await page.getByLabel('E-mail recebido da Unità').fill('cliente.ficticio@e2e.test');
+  await page.getByLabel('Seu e-mail', { exact: true }).fill('joao@cliente-e2e.test');
+  await page.getByLabel('Repita o seu e-mail').fill('joao@cliente-e2e.test');
+  await page.getByLabel('Crie uma senha').fill('senha-cliente-1');
+  await page.getByLabel('Repita a senha').fill('senha-cliente-1');
+  await page.getByRole('button', { name: 'Criar acesso e entrar' }).click();
+  await expect(page).toHaveURL(/#\/cliente\/inicio$/);
+  await expect(page.getByRole('heading', { name: 'Residencial Alpha' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Sair' }).click(); // "uma vez só" fica no teste de contrato (o 400 sujaria o console)
+  await entrar(page, { email: 'joao@cliente-e2e.test', senha: 'senha-cliente-1' });
+  await expect(page).toHaveURL(/#\/cliente\/inicio$/);
+});

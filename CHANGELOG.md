@@ -5,7 +5,18 @@ Cada versão só é fechada com `npm run verificar` passando.
 | Ambiente | Versão |
 |---|---|
 | Produção | v42.2 (publicada em 14/12/2026) |
-| Dev (local) | v42.3 |
+| Dev (local) | v42.4 |
+
+## v42.4 — 16/12/2026 — Primeiro acesso do cliente
+
+- Na tela de login, **"Primeiro acesso"**: o cliente informa o e-mail de acesso que recebeu da Unità (a caixa fictícia
+  cadastrada em Administração → Usuários), o **próprio e-mail** (digitado duas vezes) e cria a **senha**; já entra no
+  app. A partir daí entra com o e-mail dele.
+- É o **mesmo usuário**: muda só o e-mail — obras, apresentação liberada e demais vínculos continuam.
+- Vale **uma única vez** e só para usuários ativos com **Tipo de login = Senha do app** que **nunca entraram**. Erros
+  contam no limite de tentativas por IP. O e-mail cadastrado funciona como chave: use endereços difíceis de adivinhar.
+- `POST /api/auth/primeiro-acesso` (`primeiroAcesso` em `server/auth/autenticacao.mjs`, local e Supabase); sem
+  migration. Testes: `contrato.mjs` (local e Supabase) e e2e `04-acesso-por-obra`.
 
 ## v42.3 — 15/12/2026 — Novas telas não somem do menu
 
