@@ -153,6 +153,8 @@ export function criarSupabaseFalso({ url = 'http://supabase.falso' } = {}) {
       const u = usuarios.get(id);
       if (!u) return json(404, { msg: 'User not found' });
       if (metodo === 'PUT') {
+        if (corpo.email && [...usuarios.values()].some((x) => x.email === corpo.email && x.id !== id)) return json(422, { msg: 'A user with this email address has already been registered' });
+        if (corpo.email) u.email = corpo.email;
         if (corpo.password) Object.assign(u, { senha: corpo.password, confirmado: true });
         if (corpo.ban_duration) u.banido = corpo.ban_duration !== 'none';
         return json(200, { id: u.id, email: u.email });

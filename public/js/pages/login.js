@@ -3,6 +3,7 @@
  * volta do link do e-mail (convite ou nova senha), que traz o token no endereço: `#access_token=…&type=invite`.
  * v35: com o login Microsoft ativo, o botão "Entrar com a conta Microsoft" vem primeiro; e-mail e senha ficam para
  * quem não tem conta no 365 (clientes) e só abrem no botão "Cliente".
+ * v42.4: "Primeiro acesso" do cliente — com o e-mail cadastrado pela Unità, ele informa o próprio e-mail e cria a senha.
  */
 import { api } from '../core/api.js';
 import { h, montar, svg } from '../core/dom.js';
@@ -86,8 +87,12 @@ export function renderLogin(alvo, { precisaConfigurar, convite, microsoft, aviso
   precisaConfigurar ? campo('Nome', nome) : null,
   campo('E-mail', email),
   campo('Senha', senha, precisaConfigurar ? 'Mínimo de 8 caracteres' : null));
+  const voltar = () => renderLogin(alvo, { precisaConfigurar, convite, microsoft, aoEntrar });
+  if (!precisaConfigurar) {
+    form.append(h('button', { class: 'btn ghost sm', type: 'button', onclick: () => renderPrimeiroAcesso(alvo, { email: email.value, voltar, aoEntrar }) }, 'Primeiro acesso'));
+  }
   if (convite && !precisaConfigurar) {
-    form.append(h('button', { class: 'btn ghost sm', type: 'button', onclick: () => renderEsqueci(alvo, { email: email.value, voltar: () => renderLogin(alvo, { precisaConfigurar, convite, microsoft, aoEntrar }) }) }, 'Esqueci minha senha'));
+    form.append(h('button', { class: 'btn ghost sm', type: 'button', onclick: () => renderEsqueci(alvo, { email: email.value, voltar }) }, 'Esqueci minha senha'));
   }
   if (!comMicrosoft) {
     telaAcesso(alvo, form, { subtitulo: precisaConfigurar ? 'Configure o primeiro acesso ao app.' : 'Entre com o seu e-mail e senha.' });
@@ -178,6 +183,31 @@ function renderEsqueci(alvo, { email: inicial, voltar }) {
   form.append(h('button', { class: 'btn ghost sm', type: 'button', onclick: voltar }, 'Voltar ao login'));
   telaAcesso(alvo, form, { titulo: 'Nova senha', subtitulo: null });
   email.focus();
+}
+
+/** v42.4 — Primeiro acesso do cliente: e-mail recebido da Unità → o próprio e-mail (digitado duas vezes) e a senha. */
+function renderPrimeiroAcesso(alvo, { email: inicial, voltar, aoEntrar }) {
+  const email = h('input', { type: 'email', autocomplete: 'off', required: true, value: inicial });
+  const novoEmail = h('input', { type: 'email', autocomplete: 'email', required: true });
+  const repetirEmail = h('input', { type: 'email', autocomplete: 'off', required: true });
+  const senha = h('input', { type: 'password', autocomplete: 'new-password', required: true });
+  const repetirSenha = h('input', { type: 'password', autocomplete: 'new-password', required: true });
+  const botao = h('button', { class: 'btn primary', type: 'submit', style: { width: '100%' } }, 'Criar acesso e entrar');
+  const form = formulario(botao, async () => {
+    if (novoEmail.value.trim().toLowerCase() !== repetirEmail.value.trim().toLowerCase()) throw new Error('Os e-mails não conferem.');
+    if (senha.value !== repetirSenha.value) throw new Error('As senhas não conferem.');
+    const r = await api.post('/auth/primeiro-acesso', { email: email.value, novoEmail: novoEmail.value, senha: senha.value });
+    aoEntrar(r.usuario);
+  },
+  h('p', { class: 'muted', style: { margin: 0 } }, 'Informe o e-mail de acesso que você recebeu da Unità. Depois, o seu e-mail passa a ser o de entrada no app.'),
+  campo('E-mail recebido da Unità', email),
+  campo('Seu e-mail', novoEmail),
+  campo('Repita o seu e-mail', repetirEmail),
+  campo('Crie uma senha', senha, 'Mínimo de 8 caracteres'),
+  campo('Repita a senha', repetirSenha));
+  form.append(h('button', { class: 'btn ghost sm', type: 'button', onclick: voltar }, 'Voltar ao login'));
+  telaAcesso(alvo, form, { titulo: 'Primeiro acesso', subtitulo: null });
+  (inicial ? novoEmail : email).focus();
 }
 
 /** Volta do link do e-mail: a pessoa cria a senha e já entra. */

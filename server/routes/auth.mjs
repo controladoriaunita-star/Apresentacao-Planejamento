@@ -124,6 +124,20 @@ export function registrarAuth(rotas, { autenticacao, loginMicrosoft }) {
     }
   });
 
+  /** v42.4 — Primeiro acesso do cliente: e-mail cadastrado → e-mail dele + senha; já entra. Erros contam no limite. */
+  rotas.adicionar('POST', '/api/auth/primeiro-acesso', { permissao: null }, async ({ req, res }) => {
+    const ip = ipDe(req);
+    const recentes = conferirLimite(ip);
+    const { email, novoEmail, senha } = await lerJson(req);
+    try {
+      const resultado = await autenticacao.primeiroAcesso({ email, novoEmail, senha });
+      enviarJson(req, res, 200, { usuario: usuarioPublico(resultado.usuario) }, { 'set-cookie': resultado.cookie });
+    } catch (e) {
+      tentativas.set(ip, [...recentes, Date.now()]);
+      throw e;
+    }
+  });
+
   rotas.adicionar('PUT', '/api/auth/senha', { permissao: 'conta' }, async ({ req, res, usuario }) => {
     const { senhaAtual, novaSenha } = await lerJson(req);
     const problema = validarSenha(novaSenha);

@@ -22,6 +22,7 @@
  *   listar() · criar(dados, endereco) · atualizar(id, campos) · remover(id) · trocarSenha(usuario, atual, nova)
  *   enviarAcesso(id, endereco) · recuperarSenha(email, endereco) · definirSenha(token, senha) → { usuario, cookie }
  *   usuarioPorEmail(email) · sessaoMicrosoft(usuario) → { usuario, cookie }   (v35 — login Microsoft)
+ *   primeiroAcesso({ email, novoEmail, senha }) → { usuario, cookie }   (v42.4 — cliente troca o e-mail e cria a senha)
  *
  * v36: com EMAIL_REMETENTE, convite e "esqueci minha senha" saem pelo Microsoft 365 (auth/correio.mjs); o Supabase
  * só gera o link. Sem a variável, o próprio Supabase envia, como antes.
@@ -87,6 +88,22 @@ function acessoInicial({ obras, apresentacoes }) {
     ...(Array.isArray(obras) ? { obras } : {}),
     ...(apresentacoes && apresentacoes !== 'ambas' ? { apresentacoes } : {}),
   };
+}
+
+/**
+ * v42.4 — Primeiro acesso do cliente: o e-mail cadastrado pela Unità (caixa fictícia) é a chave, uma única vez —
+ * só usuário ativo, "Senha do app" e que nunca entrou. Troca o e-mail pelo do cliente (o id não muda, então obras e
+ * demais vínculos continuam) e grava a senha. → e-mail novo normalizado.
+ */
+async function exigirPrimeiroAcesso(usuario, { novoEmail, senha }, buscarPorEmail) {
+  if (!usuario?.ativo || tipoLogin(usuario) !== 'senha' || usuario.ultimoAcesso) {
+    throw erro(400, 'E-mail não encontrado ou primeiro acesso já feito. Se já criou sua senha, use "Entrar".');
+  }
+  const novo = normalizarEmail(novoEmail);
+  const problema = validarEmail(novo) ?? validarSenha(senha);
+  if (problema) throw erro(400, problema);
+  if (novo !== usuario.email && (await buscarPorEmail(novo))) throw erro(409, 'Este e-mail já está em uso por outro usuário.');
+  return novo;
 }
 
 function exigirDados({ nome, email, senha, papel }, { dominio, comSenha = true, comPapel = false }) {
@@ -199,6 +216,12 @@ export class AutenticacaoLocal {
     if (soMicrosoft(this.config, usuario)) throw erro(400, MSG_SENHA_365);
     if (!conferirSenha(atual, usuario.senhaHash)) throw erro(400, 'A senha atual não confere.');
     await this.usuarios.atualizar(usuario.id, { senhaHash: gerarHash(nova) });
+  }
+
+  async primeiroAcesso({ email, novoEmail, senha }) {
+    const usuario = await this.usuarios.buscarPor('email', normalizarEmail(email));
+    const novo = await exigirPrimeiroAcesso(usuario, { novoEmail, senha }, (e) => this.usuarios.buscarPor('email', e));
+    return this.sessaoMicrosoft(await this.usuarios.atualizar(usuario.id, { email: novo, senhaHash: gerarHash(senha) }));
   }
 
   enviarAcesso() { throw erro(400, SO_SUPABASE); }
@@ -429,6 +452,22 @@ export class AutenticacaoSupabase {
     await this.cliente.atualizarUsuarioAuth(perfil.id, { password: senha });
     const resultado = await this.entrar(perfil.email, senha);
     if (!resultado) throw erro(500, 'Senha gravada, mas o login falhou. Tente entrar novamente.');
+    return resultado;
+  }
+
+  async primeiroAcesso({ email, novoEmail, senha }) {
+    const perfil = await this.perfis.buscarPor('email', normalizarEmail(email));
+    const novo = await exigirPrimeiroAcesso(perfil, { novoEmail, senha }, (e) => this.perfis.buscarPor('email', e));
+    try {
+      await this.cliente.atualizarUsuarioAuth(perfil.id, { email: novo, email_confirm: true, password: senha });
+    } catch (e) {
+      if (e.status === 422 || e.status === 409) throw erro(409, 'Este e-mail já está em uso por outro usuário.');
+      throw e;
+    }
+    this.#cachePerfis.delete(perfil.id);
+    await this.perfis.atualizar(perfil.id, { email: novo });
+    const resultado = await this.entrar(novo, senha);
+    if (!resultado) throw erro(500, 'Acesso criado, mas o login falhou. Entre com o e-mail novo e a senha.');
     return resultado;
   }
 

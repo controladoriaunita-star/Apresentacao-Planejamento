@@ -595,6 +595,30 @@ test('Coordenador/Gerente: obras vinculadas, fotos e usuários Obra só das obra
   for (const u of [compartilhado, deFora, criado.dados]) assert.equal((await planejamento('DELETE', `/api/usuarios/${u.id}`)).status, 200);
 });
 
+test('primeiro acesso do cliente (v42.4): e-mail cadastrado vira o do cliente, uma vez só, com os vínculos', async () => {
+  await cliente(srv.base, srv.fetchExterno)('POST', '/api/auth/login', { email: 'lucas@unita.com.br', senha: 'senha-forte-1' }); // zera o limite por IP
+  const criado = await dev('POST', '/api/usuarios', {
+    nome: 'Cliente Alpha', email: 'cliente.alpha@ficticio.com', papel: 'viewer', login: 'senha', obras: ['Residencial Alpha'], apresentacoes: 'cliente',
+    ...(store === 'local' ? { senha: 'provisoria-123' } : {}),
+  });
+  assert.equal(criado.status, 201, JSON.stringify(criado.dados));
+  const primeiro = (email, novoEmail, c = anonimo) => c('POST', '/api/auth/primeiro-acesso', { email, novoEmail, senha: 'senha-forte-9' });
+  assert.equal((await primeiro('nao.existe@ficticio.com', 'a@b.com')).status, 400);
+  assert.equal((await primeiro('plan@unita.com.br', 'a@b.com')).status, 400, 'conta Microsoft e quem já entrou não');
+  assert.equal((await primeiro('cliente.alpha@ficticio.com', 'ver@unita.com.br')).status, 409, 'e-mail de outro usuário');
+
+  const joao = cliente(srv.base, srv.fetchExterno);
+  const r = await primeiro('Cliente.Alpha@ficticio.com', 'Joao@Cliente.com', joao);
+  assert.equal(r.status, 200, JSON.stringify(r.dados));
+  assert.equal(r.dados.usuario.id, criado.dados.id, 'o mesmo usuário');
+  assert.deepEqual([r.dados.usuario.email, r.dados.usuario.obras, r.dados.usuario.apresentacoes], ['joao@cliente.com', ['residencial alpha'], 'cliente']);
+  assert.equal((await joao('GET', '/api/auth/sessao')).dados.usuario.email, 'joao@cliente.com', 'já entra');
+
+  assert.equal((await primeiro('cliente.alpha@ficticio.com', 'outro@x.com')).status, 400, 'o e-mail antigo não vale mais');
+  assert.equal((await primeiro('joao@cliente.com', 'outro@x.com')).status, 400, 'uma vez só');
+  assert.equal((await cliente(srv.base, srv.fetchExterno)('POST', '/api/auth/login', { email: 'joao@cliente.com', senha: 'senha-forte-9' })).status, 200);
+});
+
 test('usuário desativado perde o acesso na hora', async () => {
   const lista = (await dev('GET', '/api/usuarios')).dados;
   const ver = lista.find((u) => u.email === 'ver@unita.com.br');
