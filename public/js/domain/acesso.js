@@ -109,13 +109,8 @@ export function podeVerTela(tela, acesso) {
     && (!tela.obras?.length || tela.obras.some((o) => acesso.obra(o)));
 }
 
-/**
- * Obra do Cadastro de obras cujos acidentes o usuário pode ler: obra liberada e, para quem tem só a
- * apresentação Cliente, marcada com "Segurança do Trabalho na apresentação Cliente".
- */
-export function podeVerSeguranca(cadastro, acesso) {
-  return acesso.obra(cadastro.chave) && (acesso.visao('obra') || cadastro.segurancaCliente === 'sim');
-}
+/** Obra do Cadastro de obras cujos acidentes o usuário pode ler: obra liberada (Obra e Cliente, v42.5). */
+export const podeVerSeguranca = (cadastro, acesso) => acesso.obra(cadastro.chave);
 
 /**
  * v42 — Obras em que `gestor` gerencia usuários: null = todas (Dev, Planejamento); o Coordenador/Gerente, só as

@@ -49,8 +49,6 @@ const raiz = document.getElementById('app');
  * Abas das apresentações, na ordem pedida.
  * `capa: true` = sem barra de filtros e largura total.
  * `icone` e `descricao` aparecem nos atalhos da capa.
- * `cliente: 'opcional'` = na apresentação Cliente só aparece se alguma obra do filtro estiver marcada no
- * Cadastro de obras (campo em `opcaoCliente`); na Obra aparece sempre.
  */
 const ABAS = [
   { id: 'inicio', nome: 'Início', render: renderInicio, capa: true, icone: 'casa' },
@@ -59,8 +57,8 @@ const ABAS = [
   { id: 'resumo-economico', nome: 'Resumo Econômico', render: renderResumoEconomico, icone: 'economico', descricao: 'IEC, custos e resultado por item' },
   { id: 'tempo-caminho', nome: 'Tempo x Caminho', render: (a, c) => renderGaleria(a, c, 'txc'), icone: 'caminho', descricao: 'Linhas de balanço por torre' },
   { id: 'fotos', nome: 'Acompanhamento Fotográfico', render: (a, c) => renderGaleria(a, c, 'foto'), icone: 'camera', descricao: 'Fotos do mês por local' },
-  // v22 — Segurança do Trabalho (dados e Dashboard Segurança: Administração → Segurança do Trabalho)
-  { id: 'seguranca-trabalho', nome: 'Segurança do Trabalho', render: renderSegurancaTrabalho, icone: 'alerta', descricao: 'Acidentes ocorridos no mês por tipo', cliente: 'opcional', opcaoCliente: 'segurancaCliente' },
+  // v22 — Segurança do Trabalho (dados e Dashboard Segurança: Administração → Segurança do Trabalho); v42.5: também em todo Cliente
+  { id: 'seguranca-trabalho', nome: 'Segurança do Trabalho', render: renderSegurancaTrabalho, icone: 'alerta', descricao: 'Acidentes ocorridos no mês por tipo' },
 ];
 
 const SECOES_ADMIN = [
@@ -82,17 +80,6 @@ let telasExtras = [];
 /** Telas extras que aparecem na apresentação `visao` para as obras filtradas. */
 const telasDaVisao = (visao) => (visao ? telasDaObra(telasExtras, estado.filtro.obras ?? [], visao) : []);
 
-/**
- * Abas da apresentação `visao`: as opcionais do Cliente só entram se alguma obra do filtro (ou de `obras`,
- * na exportação em PDF) estiver marcada.
- */
-function abasDaVisao(visao, obras = estado.filtro.obras) {
-  if (visao !== 'cliente') return ABAS;
-  const filtradas = new Set(obras ?? []);
-  const marcadas = (campo) => (estado.bruto?.cadastro ?? []).some((c) => filtradas.has(c.chave) && c[campo] === 'sim');
-  return ABAS.filter((a) => a.cliente !== 'opcional' || marcadas(a.opcaoCliente));
-}
-
 /** Papel Segurança não abre as apresentações: entra direto na Administração → Segurança do Trabalho. */
 const veApresentacoes = () => pode(estado.usuario?.papel, 'ver');
 const secoesPermitidas = () => SECOES_ADMIN.filter((s) => !s.dentroDe && pode(estado.usuario?.papel, s.capacidade));
@@ -104,7 +91,7 @@ const rotaInicial = () => (veApresentacoes() ? `/${visoesLiberadas()[0]}/inicio`
 for (const visao of ['obra', 'cliente']) {
   rota(`/${visao}/:aba`, ({ aba }) => {
     if (!visoesLiberadas().includes(visao)) return ir(`/${visoesLiberadas()[0]}/${aba}`);
-    const encontrada = abasDaVisao(visao).find((a) => a.id === aba);
+    const encontrada = ABAS.find((a) => a.id === aba);
     // Aba opcional desligada para as obras do filtro (ex.: trocou a obra estando nela): volta à capa.
     if (!encontrada && ABAS.some((a) => a.id === aba)) return ir(`/${visao}/inicio`);
     return paginaApresentacao(visao, encontrada ?? ABAS[0]);
@@ -124,11 +111,11 @@ function cabecalho(visao, abaAtual) {
   const apresentacoes = veApresentacoes();
   const admin = secoesPermitidas()[0];
   const link = (href, texto, atual) => h('a', { href: `#${href}`, 'aria-current': atual ? 'page' : null }, texto);
-  const mesmaAba = (v) => (abasDaVisao(v).some((a) => a.id === abaAtual) ? abaAtual : 'inicio');
+  const mesmaAba = (v) => (ABAS.some((a) => a.id === abaAtual) ? abaAtual : 'inicio');
   // v28: abas e telas extras na ordem salva pelo Dev (Resumo Geral → "Editar layout"); `data-aba` e
   // `data-natural` servem à edição da ordem (ui/ordenar-abas.js).
   const abasDoMenu = visao ? [
-    ...abasDaVisao(visao).map((a) => ({ id: a.id, href: `/${visao}/${a.id}`, texto: a.nome, atual: a.id === abaAtual })),
+    ...ABAS.map((a) => ({ id: a.id, href: `/${visao}/${a.id}`, texto: a.nome, atual: a.id === abaAtual })),
     ...telas.map((t) => ({ id: `tela-${t.id}`, href: `/${visao}/tela/${t.id}`, texto: t.titulo, atual: abaAtual === `tela-${t.id}` })),
   ].map((a, i) => ({ ...a, natural: i })) : [];
   return h('header', { class: 'app-header' }, h('div', { class: 'in' },
@@ -159,7 +146,7 @@ function cabecalho(visao, abaAtual) {
 function exportarPdf() {
   abrirExportarPdf({
     secoesDaObra: (chave) => ordenarAbas([
-      ...abasDaVisao('cliente', [chave]).filter((a) => !a.capa),
+      ...ABAS.filter((a) => !a.capa),
       ...telasDaObra(telasExtras, [chave], 'cliente').map((t) => ({ id: `tela-${t.id}`, nome: t.titulo, render: (alvo) => renderTelaExtra(alvo, t, 'cliente') })),
     ], estado.bruto?.ordemAbas),
   });
@@ -205,7 +192,7 @@ async function paginaApresentacao(visao, aba) {
   const alvo = h('div');
   conteudo.append(alvo);
   try {
-    await aba.render(alvo, { base, filtro: estado.filtro, visao, usuario: estado.usuario, abas: abasDaVisao(visao), telas: telasDaVisao(visao) });
+    await aba.render(alvo, { base, filtro: estado.filtro, visao, usuario: estado.usuario, abas: ABAS, telas: telasDaVisao(visao) });
   } catch (e) {
     console.error(e);
     montar(alvo, alerta('error', 'Erro ao montar a aba', e.message));

@@ -32,14 +32,12 @@ export async function renderSegurancaTrabalho(alvo, contexto) {
   if (assinatura !== filtroVisto) { filtroVisto = assinatura; escolha = FILTRO; }
   // Exportação em PDF (`impressao`): sempre a obra exportada, como no modo apresentação.
   const modo = apresentando() || contexto.impressao ? FILTRO : escolha;
-  const cliente = visao === 'cliente';
-  const cadastros = (estado.bruto?.cadastro ?? []).filter((c) => c.id && (!cliente || c.segurancaCliente === 'sim'));
-  const permitidas = new Set(cadastros.map((c) => c.chave));
+  const cadastros = (estado.bruto?.cadastro ?? []).filter((c) => c.id);
 
   let chaves;
   let titulo;
-  if (modo === TODAS) { chaves = cliente ? [...permitidas] : null; titulo = 'Todas as obras'; } else if (modo === FILTRO) {
-    chaves = cliente ? filtro.obras.filter((c) => permitidas.has(c)) : filtro.obras;
+  if (modo === TODAS) { chaves = null; titulo = 'Todas as obras'; } else if (modo === FILTRO) {
+    chaves = filtro.obras;
     const nomes = base.obras.filter((o) => chaves.includes(o.chave)).map((o) => o.nome);
     titulo = nomes.length === 1 ? nomes[0] : `${nomes.length} obras do filtro`;
   } else {

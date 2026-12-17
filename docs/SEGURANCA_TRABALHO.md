@@ -138,10 +138,9 @@ Variáveis de ambiente: nenhuma nova.
 
 ## v23 — Obra/Cliente e papel Segurança
 
-- A aba Segurança do Trabalho é padrão na apresentação Obra. No Cliente é opcional por obra: Cadastro de obras →
-  grupo **Apresentação** → "Segurança do Trabalho na apresentação Cliente" (`segurancaCliente: 'sim'`, guardado em
-  `dados` do cadastro, sem migration). No Cliente, a aba só aparece quando alguma obra do filtro geral está marcada, e
-  o seletor "Obra exibida" só lista (e "Todas as obras" só soma) as obras marcadas.
+- A aba Segurança do Trabalho aparece sempre nas apresentações Obra e Cliente (v42.5; até a v42.4 o Cliente
+  dependia de marcar a obra no Cadastro de obras, campo `segurancaCliente`, hoje ignorado). Quem vê a aba lê os
+  acidentes das obras liberadas para ele.
 - Papel **Segurança** (`seguranca`): só Administração → Segurança do Trabalho e Dashboard Segurança. Não lê
   `/api/dados/resumo` (orçamentos, curvas): as obras vêm de `GET /api/seguranca/obras`. Rotas de escrita da Segurança
   exigem `editarSeguranca` (Dev, Planejamento, Segurança); leituras, `verSeguranca` (todos os papéis — o Viewer vê a
