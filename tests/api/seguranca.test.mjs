@@ -238,8 +238,6 @@ for (const store of ['local', 'supabase']) {
 
       const id = (await dev('GET', '/api/usuarios')).dados.find((u) => u.email === email).id;
       await dev('PUT', `/api/usuarios/${id}`, { obras: null, apresentacoes: 'cliente' });
-      assert.equal((await ver('GET', '/api/seguranca/acidentes')).dados.total, 0, 'só Cliente: obra não marcada no cadastro');
-      await dev('PUT', '/api/obras/cadastro', { ...obra, segurancaCliente: 'sim' });
       const total = (await dev('GET', '/api/seguranca/acidentes')).dados.total;
       assert.equal((await ver('GET', '/api/seguranca/acidentes')).dados.total, total);
     });

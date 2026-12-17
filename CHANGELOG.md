@@ -5,7 +5,16 @@ Cada versão só é fechada com `npm run verificar` passando.
 | Ambiente | Versão |
 |---|---|
 | Produção | v42.2 (publicada em 14/12/2026) |
-| Dev (local) | v42.4 |
+| Dev (local) | v42.5 |
+
+## v42.5 — 17/12/2026 — Segurança do Trabalho em todas as apresentações Cliente
+
+- A aba **Segurança do Trabalho** aparece sempre na apresentação **Cliente**, como já acontecia na Obra. Sai do
+  Cadastro de obras o campo "Segurança do Trabalho na apresentação Cliente" (grupo Apresentação); o valor já gravado
+  fica no cadastro, sem efeito.
+- Usuário só com a apresentação Cliente passa a ler os acidentes das obras liberadas para ele
+  (`podeVerSeguranca` em `public/js/domain/acesso.js`); sem migration. Testes: `tests/api/seguranca.test.mjs` e e2e
+  `02-seguranca-e-imagens`.
 
 ## v42.4 — 16/12/2026 — Primeiro acesso do cliente
 

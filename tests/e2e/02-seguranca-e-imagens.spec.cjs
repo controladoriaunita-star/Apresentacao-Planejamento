@@ -1,5 +1,5 @@
 /**
- * v23: aba Segurança do Trabalho (padrão na Obra, opcional por obra no Cliente), papel Segurança e envio de
+ * v23: aba Segurança do Trabalho (sempre na Obra e, desde a v42.5, no Cliente), papel Segurança e envio de
  * imagens em qualquer formato (convertidas para PNG/JPG no navegador). Roda depois do 01 (Dev já criado).
  */
 const path = require('node:path');
@@ -22,7 +22,7 @@ async function filtrarAlpha(page) {
   await page.getByRole('button', { name: 'OK', exact: true }).click();
 }
 
-test('Segurança do Trabalho: sempre na Obra; no Cliente só para obras marcadas no cadastro', async ({ page }) => {
+test('Segurança do Trabalho: sempre na Obra e no Cliente', async ({ page }) => {
   await entrar(page, DEV);
   expect(await salvarCadastro(page, ALPHA)).toBe(200);
   await page.reload(); // o cadastro vem junto com os dados, carregados ao abrir o app
@@ -33,24 +33,7 @@ test('Segurança do Trabalho: sempre na Obra; no Cliente só para obras marcadas
   await expect(page.getByRole('heading', { name: /Segurança do Trabalho/ })).toBeVisible();
   await expect(menu.getByRole('link', { name: 'Segurança do Trabalho' })).toBeVisible();
 
-  // Cliente: desligada por padrão — sem link no menu, nem atalho na capa; a rota volta para a capa.
-  await page.goto('/#/cliente/resumo-fisico');
-  await expect(menu.getByRole('link', { name: 'Resumo Físico' })).toBeVisible();
-  await expect(menu.getByRole('link', { name: 'Segurança do Trabalho' })).toHaveCount(0);
-  await page.goto('/#/cliente/seguranca-trabalho');
-  await expect(page).toHaveURL(/#\/cliente\/inicio$/);
-  await expect(page.getByRole('navigation', { name: 'Atalhos' }).getByText('Segurança do Trabalho')).toHaveCount(0);
-
-  // Marca a obra no Cadastro de obras (campo novo, grupo "Apresentação").
-  await page.goto('/#/admin/cadastro-obras');
-  await page.getByRole('row', { name: /Residencial Alpha/ }).getByRole('button', { name: 'Editar' }).click();
-  const campo = page.getByRole('dialog').getByRole('combobox', { name: 'Segurança do Trabalho na apresentação Cliente' });
-  await expect(campo).toHaveValue('');
-  await campo.selectOption('sim');
-  await page.getByRole('dialog').getByRole('button', { name: 'Salvar' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-
-  await page.reload();
+  // v42.5: no Cliente aparece sempre, sem marcar nada no Cadastro de obras.
   await page.goto('/#/cliente/inicio');
   await expect(page.getByRole('navigation', { name: 'Atalhos' }).getByText('Segurança do Trabalho')).toBeVisible();
   await menu.getByRole('link', { name: 'Segurança do Trabalho' }).click();
