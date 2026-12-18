@@ -284,7 +284,12 @@ async function carregarTudo() {
 /** Relê as telas extras; devolve true se mudaram (para redesenhar só quando preciso). */
 async function carregarTelas() {
   // v42.3: falha na releitura (rede, servidor acordando) mantém as telas já carregadas — antes zerava e elas sumiam do menu.
-  const novas = await api.get('/telas').catch(() => telasExtras);
+  // v42.6: tenta mais 2 vezes antes de desistir — se a 1ª carga falhava, as telas só voltavam ao trocar de aba.
+  let novas = telasExtras;
+  for (const espera of [0, 1000, 3000]) {
+    await new Promise((r) => setTimeout(r, espera));
+    try { novas = await api.get('/telas'); break; } catch { /* tenta de novo */ }
+  }
   const mudou = JSON.stringify(novas) !== JSON.stringify(telasExtras);
   telasExtras = novas;
   return mudou;

@@ -5,7 +5,14 @@ Cada versão só é fechada com `npm run verificar` passando.
 | Ambiente | Versão |
 |---|---|
 | Produção | v42.2 (publicada em 14/12/2026) |
-| Dev (local) | v42.5 |
+| Dev (local) | v42.6 |
+
+## v42.6 — 18/12/2026 — Novas telas não somem na abertura do app
+
+- Se a leitura das **Novas telas** falhasse ao abrir o app (rede lenta, servidor "acordando" na Vercel), elas ficavam
+  fora do menu e da capa até a pessoa trocar de aba. Agora o app tenta de novo (após 1 s e 3 s) antes de desistir; a
+  falha continua mantendo as telas já carregadas (v42.3).
+- `carregarTelas` em `public/js/main.js`; sem migration. Teste: e2e `01-apresentacao` (1ª leitura com falha).
 
 ## v42.5 — 17/12/2026 — Segurança do Trabalho em todas as apresentações Cliente
 
