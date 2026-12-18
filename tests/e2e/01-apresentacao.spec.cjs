@@ -553,6 +553,13 @@ test('Novas telas e imagens aparecem só na apresentação escolhida (Obra, Clie
   await falhou;
   await expect(menu.getByRole('link', { name: 'Marcos do cliente' })).toBeVisible();
   await page.unroute('**/api/telas');
+  // v42.6: se a 1ª leitura das telas falhar ao abrir o app, ele tenta de novo e as telas aparecem.
+  let falhas = 0;
+  await page.route('**/api/telas', (rota) => (falhas++ < 1 ? rota.abort() : rota.continue()));
+  await page.reload();
+  await expect(menu.getByRole('link', { name: 'Marcos do cliente' })).toBeVisible();
+  expect(falhas).toBeGreaterThan(1);
+  await page.unroute('**/api/telas');
 
   // Fotos de cada apresentação (obra Alpha, mês 03/2026)
   await page.goto('/#/obra/fotos');
