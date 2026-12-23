@@ -4,7 +4,7 @@ Cada versão só é fechada com `npm run verificar` passando.
 
 | Ambiente | Versão |
 |---|---|
-| Produção | v42.2 (publicada em 14/12/2026) |
+| Produção | v42.6 (publicada em 23/12/2026) |
 | Dev (local) | v42.6 |
 
 ## v42.6 — 18/12/2026 — Novas telas não somem na abertura do app
